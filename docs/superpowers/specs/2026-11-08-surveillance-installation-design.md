@@ -135,13 +135,14 @@ Purity Room is the control/fallback; the Mirror is the later gallery-scale evolu
 4. **The experiment.** The audience notices that turning a device off thins the shadow and
    clarifies the choir. The `purity` recovers slowly; the clean state returns gradually, not
    instantly. The piece invites experimentation without instructions beyond the signage.
-5. **The loop.** The piece returns to the clean room; the cycle can repeat. A 10-minute loop
-   is the prototype; a gallery version can run longer with a slower arc.
+5. **The loop continues.** The musical loop is the piece's stable identity; the audience
+   can enter and leave; the 10-minute prototype is a listening session; the gallery can run
+   indefinitely. The clean state is the loop at baseline; the sensors modulate/distort it.
 
-**Prototype arc:** ⏳ **Proposed; pending #4.** The 10-minute version is a composed state
-machine/sequencer (clean → arrival → shadow → experiment → return) that sensor data
-modulates; the long-run gallery version can be a reactive always-on mode once the arc is
-proven. Live sensing does not produce a narrative by itself.
+**Composed loop + reactive modulation:** ✅ **Decided.** A fixed musical loop/bed is the
+piece's identity; the sensors modulate and distort it; the 10-minute prototype is a
+listening session, not a scripted state machine. The gallery version can run indefinitely;
+the clean state is the loop at baseline; the audience's devices add the shadow/voices.
 
 ### 5.2 Signal → sound mapping (v1)
 
@@ -166,10 +167,11 @@ proven. Live sensing does not produce a narrative by itself.
   prototype captures a baseline at install/session start and maps the audience's **delta**
   against it; the `PurityCalculator` gets a baseline/normalization step (implementation
   plan).
-- **The environment sets character, not the amount.** ⏳ **Proposed; pending #2.**
-  `rf_warmth` (FM band), `wifi_aps`, and `wifi_busy` are audience-independent "weather."
-  The shadow's **level** is gated by the presence-derived `interference`/purity so
-  deactivation audibly clears the room; the environment layers shape its timbre/texture.
+- **The environment sets character, not the amount.** ✅ **Decided.** `rf_warmth` (FM
+  band), `wifi_aps`, and `wifi_busy` are audience-independent "weather." The shadow's
+  **level** is gated by the presence-derived `interference`/purity so deactivation audibly
+  clears the room; the environment layers shape its timbre/texture. The clean state is the
+  room's weather baseline; the audience's additions are the delta.
 - **Room-level, not per-person.** ✅ **Decided.** Density counts hashed endpoints, not
   people (one phone can be two ids; BLE randomizes). One person off in a group of 5 changes
   density by ~1/35. The prototype uses a small group (3–5), an RSSI/placement gate so the
@@ -181,6 +183,10 @@ proven. Live sensing does not produce a narrative by itself.
 - **Base:** a warm, slowly evolving choir/drone (the room's own voice), in a fixed
   scale/key; long reverb; a clear, beautiful “clean” state that the audience wants to
   return to.
+- **Loop + reactive modulation:** the base is a fixed musical loop/bed (the piece's
+  identity); the sensors modulate and distort it; the loop can run indefinitely; the clean
+  state is the loop at baseline; the audience's devices add voices/shadow; deactivation
+  restores the loop.
 - **Voices:** a polyphonic synth/choir; each normalized density step adds a voice; a voice
   cap; panning; the proximity controls brightness/register; the churn triggers articulations;
   the timbre should feel human-ish but not literally vocal (avoid uncanny identity claims).
@@ -236,8 +242,8 @@ proven. Live sensing does not produce a narrative by itself.
 - **Visual:** a simple meter first; the full visualizer later; the same OSC feed.
 - **Reliability:** systemd target for the feed and the root `wifi_env`; ALFA monitor
   service/udev recovery; Nooelec/`rtl_power` watchdog; static IP/DHCP reservation for the
-  Mac; macOS firewall; a fallback simulator/baseline so the room never goes silent; a
-  runbook and a start/stop script.
+  Mac; macOS firewall; the loop continues at baseline if sensors fail (no floor simulator;
+  a status cue); a runbook and a start/stop script.
 - **Enclosure/placement:** antenna separation (ALFA/SDR ≥10 cm; BLE/WiFi antennas away
   from metal); the Pi/hub; the Mac; the audio interface; the speakers; the visual; the
   signage. The final enclosure is later.
@@ -289,13 +295,17 @@ The design reviewer found six decisions that change the build.
 1. **Clean room = baseline or literal zero?** ✅ **Decided: baseline/delta.** Capture the
    room at session start; the audience's additions are the signal; the `PurityCalculator`
    gets a baseline.
-2. **Do the environment layers recede when devices are off?** ⏳ **Pending explanation.**
-   Proposed: environment = character; the presence-derived `interference`/purity gates the
-   shadow's level so deactivation clears the room.
+2. **Do the environment layers recede when devices are off?** ✅ **Decided: environment
+   = character; presence = amount.** The shadow's level is gated by the presence-derived
+   `interference`/purity; `rf_warmth`/`wifi_aps`/`wifi_busy` color its timbre. The clean
+   state is the room's weather baseline; the audience's additions are the delta.
 3. **Per-visitor legibility or room-level?** ✅ **Decided: room-level aggregate** +
    small-group/RSSI-gated test; no per-person promise.
-4. **10-minute loop = composed arc or reactive?** ⏳ **Pending explanation.** Proposed:
-   composed state machine for the prototype; reactive always-on for the gallery later.
+4. **10-minute loop = composed arc or reactive?** ✅ **Decided: composed loop + reactive
+   modulation.** A fixed musical loop/bed is the piece's identity; the sensors modulate and
+   distort it; the 10-minute prototype is a listening session; the gallery can run
+   indefinitely; the fallback is the loop at baseline. Not a scripted state machine; not
+   pure reactive.
 5. **Sensing boundary: this room or the building?** ✅ **Decided: room-scale presence**;
    building APs/RF as background weather; venue consent/signage.
 6. **Ableton Suite + Max for Live available?** ✅ **Confirmed: yes.**
