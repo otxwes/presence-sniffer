@@ -138,10 +138,10 @@ Purity Room is the control/fallback; the Mirror is the later gallery-scale evolu
 5. **The loop.** The piece returns to the clean room; the cycle can repeat. A 10-minute loop
    is the prototype; a gallery version can run longer with a slower arc.
 
-**Prototype arc:** the 10-minute version is a composed state machine/sequencer (clean →
-arrival → shadow → experiment → return) that sensor data modulates; the long-run gallery
-version can be a reactive always-on mode once the arc is proven. Live sensing does not
-produce a narrative by itself.
+**Prototype arc:** ⏳ **Proposed; pending #4.** The 10-minute version is a composed state
+machine/sequencer (clean → arrival → shadow → experiment → return) that sensor data
+modulates; the long-run gallery version can be a reactive always-on mode once the arc is
+proven. Live sensing does not produce a narrative by itself.
 
 ### 5.2 Signal → sound mapping (v1)
 
@@ -160,21 +160,21 @@ produce a narrative by itself.
 
 ### 5.2b Baseline, shadow gating, and legibility
 
-- **Clean = baseline, not zero.** The room will already contain ambient BLE/WiFi from the
-  building and neighbours (home baseline density 33–35; `PurityCalculator` currently
-  saturates at 10 devices, giving purity ≈0.31 at rest). The prototype must capture a
-  baseline at install/session start and map the audience's **delta** against it; otherwise
-  the "clean" state is unreachable. The `PurityCalculator` needs a baseline/normalization
-  step (implementation plan).
-- **The environment sets character, not the amount.** `rf_warmth` (FM band), `wifi_aps`,
-  and `wifi_busy` are audience-independent "weather." The shadow's **level** must be gated
-  by the presence-derived `interference`/purity so deactivation audibly clears the room;
-  the environment layers shape its timbre/texture.
-- **Room-level, not per-person.** Density counts hashed endpoints, not people (one phone
-  can be two ids; BLE randomizes). One person off in a group of 5 changes density by ~1/35.
-  The prototype should use a small group (3–5), an RSSI/placement gate so the room's own
-  devices dominate, and a room-level visual. Per-visitor feedback is not promised; the
-  piece is an aggregate mirror.
+- **Clean = baseline, not zero.** ✅ **Decided.** The room will already contain ambient
+  BLE/WiFi from the building and neighbours (home baseline density 33–35;
+  `PurityCalculator` currently saturates at 10 devices, giving purity ≈0.31 at rest). The
+  prototype captures a baseline at install/session start and maps the audience's **delta**
+  against it; the `PurityCalculator` gets a baseline/normalization step (implementation
+  plan).
+- **The environment sets character, not the amount.** ⏳ **Proposed; pending #2.**
+  `rf_warmth` (FM band), `wifi_aps`, and `wifi_busy` are audience-independent "weather."
+  The shadow's **level** is gated by the presence-derived `interference`/purity so
+  deactivation audibly clears the room; the environment layers shape its timbre/texture.
+- **Room-level, not per-person.** ✅ **Decided.** Density counts hashed endpoints, not
+  people (one phone can be two ids; BLE randomizes). One person off in a group of 5 changes
+  density by ~1/35. The prototype uses a small group (3–5), an RSSI/placement gate so the
+  room's own devices dominate, and a room-level visual. Per-visitor feedback is not
+  promised; the piece is an aggregate mirror.
 
 ### 5.3 Sound design
 
@@ -231,9 +231,8 @@ produce a narrative by itself.
   `--wifi-env-port 9998`, `--rf-warmth`; OSC to the Mac; `--print` for logs.
 - **Audio:** Mac/Ableton/Max; the Max patch routes `/density`, `/churn`, `/proximity`,
   `/band_balance`, `/rf_warmth`, `/wifi_aps`, `/wifi_busy`; **add `/purity` and
-  `/interference`**; map to the Choir instrument. **Confirm Ableton Live Suite + Max for
-  Live (or a Max 8 licence)**; if unavailable, the instrument/visual must be a Max
-  standalone or Pd, which changes the auto-start/runbook.
+  `/interference`**; map to the Choir instrument. ✅ **Confirmed: Ableton Live Suite +
+  Max for Live available.**
 - **Visual:** a simple meter first; the full visualizer later; the same OSC feed.
 - **Reliability:** systemd target for the feed and the root `wifi_env`; ALFA monitor
   service/udev recovery; Nooelec/`rtl_power` watchdog; static IP/DHCP reservation for the
@@ -283,23 +282,23 @@ produce a narrative by itself.
   floor simulator); evaluation recording = line-out only; purity envelope = fast attack /
   slow release (the code is the source of truth).
 
-## 8. Builder-check decisions (need the human)
+## 8. Builder-check decisions
 
-The design reviewer found six decisions that change the build. My recommendation is in
-brackets.
+The design reviewer found six decisions that change the build.
 
-1. **Clean room = baseline or literal zero?** [Baseline/delta: capture the room at session
-   start; the audience's additions are the signal; the `PurityCalculator` gets a baseline.]
-2. **Do the environment layers recede when devices are off?** [No — they set the shadow's
-   character; the presence-derived `interference`/purity gates the shadow's level so
-   deactivation clears the room.]
-3. **Per-visitor legibility or room-level?** [Room-level aggregate + small-group/RSSI-gated
-   test; no per-person promise.]
-4. **10-minute loop = composed arc or reactive?** [Composed state machine for the
-   prototype; reactive always-on for the gallery later.]
-5. **Sensing boundary: this room or the building?** [Room-scale presence; building APs/RF
-   as background weather; venue consent/signage.]
-6. **Ableton Suite + Max for Live available?** [Confirm; else Max standalone/Pd.]
+1. **Clean room = baseline or literal zero?** ✅ **Decided: baseline/delta.** Capture the
+   room at session start; the audience's additions are the signal; the `PurityCalculator`
+   gets a baseline.
+2. **Do the environment layers recede when devices are off?** ⏳ **Pending explanation.**
+   Proposed: environment = character; the presence-derived `interference`/purity gates the
+   shadow's level so deactivation clears the room.
+3. **Per-visitor legibility or room-level?** ✅ **Decided: room-level aggregate** +
+   small-group/RSSI-gated test; no per-person promise.
+4. **10-minute loop = composed arc or reactive?** ⏳ **Pending explanation.** Proposed:
+   composed state machine for the prototype; reactive always-on for the gallery later.
+5. **Sensing boundary: this room or the building?** ✅ **Decided: room-scale presence**;
+   building APs/RF as background weather; venue consent/signage.
+6. **Ableton Suite + Max for Live available?** ✅ **Confirmed: yes.**
 
 ### Design choices still open
 
