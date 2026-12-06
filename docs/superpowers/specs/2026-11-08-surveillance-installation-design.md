@@ -3,9 +3,9 @@
 **Date:** 2026-11-08
 **Status:** design draft for review; not approved for build
 **Project:** presence-sniffer
-**First context:** gallery / installation, 10-minute prototype loop
-**Approach chosen:** The Choir (first prototype). The Purity Room is the control/fallback; The Mirror is a later gallery-scale evolution.
-**Source model:** the sensor layer is source-agnostic; the first prototype uses a chosen
+**First context:** gallery / installation, ongoing (always-on) run
+**Approach chosen:** The Choir (first ongoing run). The Purity Room is the control/fallback; The Mirror is a later gallery-scale evolution.
+**Source model:** the sensor layer is source-agnostic; the first ongoing run uses a chosen
 audio source (Ableton loop or pre-recorded mix); the CDJ/mixer integration is a later stage.
 
 ## 1. Intent and why
@@ -34,25 +34,26 @@ sensor layer is the piece.
 
 ### Goals
 
-- A gallery/installation piece with a clear 10-minute loop and a legible audience journey.
+- An ongoing gallery/installation piece with a legible audience journey; the audience can
+  enter and leave; there is no fixed duration.
 - Devices audibly **augment** the sound (a choir/voices) and **corrode** it (a shadow), with
   deactivation producing an audible, rewarding change (clarity/intimacy), not just relief.
 - Raise awareness of the devices' broadcast/visibility surface without identifying anyone.
 - Use the existing sensing stack (XIAO WiFi + BLE, ALFA 5 GHz environment, Nooelec RF
   warmth), aggregator/OSC, and Max/Ableton; no new sensors are required for v1.
-- Be reliable enough for a gallery prototype: auto-start, recover from ALFA/Nooelec
+- Be reliable enough for an ongoing gallery installation: auto-start, recover from ALFA/Nooelec
   hotplug, fail gracefully, and be operable by a non-author.
 - Be testable with 3–5 people in a gallery-like setting before building the full visual and
   permanent enclosure.
 - Be **source-agnostic**: the same sensor layer can process Ableton loops, a pre-recorded
   mix, a live mix, and later a CDJ/mixer.
 
-### Non-goals (for this prototype)
+### Non-goals (for the first ongoing run)
 
 - Detecting police, roles, or identity; using the `surveillance_*`/police-proxy lane.
 - Capturing content, decrypting traffic, cameras, cloud uploads, or retaining raw MACs.
 - A club/performance version; a phone-free staged performance; a commercial product.
-- The CDJ/mixer integration is a later stage; the first prototype is the gallery. The
+- The CDJ/mixer integration is a later stage; the first ongoing run is the gallery. The
   sensor layer is source-agnostic, so the later integration can reuse it.
 - The full Mirror production, the final web visualizer, the permanent enclosure, the
   portable battery rig, GPS, or a calibrated spectrum analyzer.
@@ -71,8 +72,9 @@ sensor layer is the piece.
 ## 3. Constraints
 
 - **Venue:** gallery/installation with a captive audience, an intro/signage, and a listening
-  room. The first prototype should be tested in a gallery-like space, not a loud club.
-- **Duration:** 10-minute loop for the prototype; a longer gallery version later.
+  room. The first ongoing run should be tested in a gallery-like space, not a loud club.
+- **Duration:** ongoing/always-on; no fixed duration; the audience can enter and leave. The
+  first test is a multi-hour run, not a fixed piece.
 - **Sensors:** current stack is sufficient: board 1 WiFi probe requests (2.4 GHz), board 2
   BLE adverts (antenna attached), ALFA `wifi_aps`/`wifi_busy` (5 GHz environment), Nooelec
   `rf_warmth`. Live baseline at home: density 33–35, aps 4–8, busy 2–46, warmth 0.49–0.50.
@@ -81,7 +83,7 @@ sensor layer is the piece.
   seven core addresses but does **not yet route `/purity` or `/interference`**.
 - **Data:** aggregate/local only; hashed IDs downstream; no content; no identification; no
   cloud; no retention of raw identifiers. AP BSSIDs stay in the ALFA capture process.
-- **Build scope:** a 10-minute prototype, not the final installation. The first visual can
+- **Build scope:** the first ongoing run, not the final installation. The first visual can
   be a simple visibility meter; the full constellation/visualizer comes later.
 - **Human:** the author can operate the Mac/Ableton and the Pi; the gallery may not have a
   technical operator. A runbook and fallback are required.
@@ -97,7 +99,7 @@ noise; a visibility meter.
 - Pros: legible, strong deactivation incentive, quick to build, uses the existing `purity`
   lane.
 - Cons: mostly punitive; the “augment” is weak; can read as a one-liner; people may turn off
-  phones and leave; the piece may not sustain 10 minutes.
+  phones and leave; the piece may not sustain an ongoing run.
 
 ### B. The Choir — augment-first, with a shadow (chosen)
 
@@ -124,13 +126,13 @@ broadcast cloud.
   (ghost choir) and corrode (bleed).
 - Cons: more production; needs a compelling live source and visual; can become didactic.
 
-**Chosen:** The Choir for the first prototype. It uses both halves of the brief, fits the
+**Chosen:** The Choir for the first ongoing run. It uses both halves of the brief, fits the
 current instrument, and can be tested before the Mirror's live-source/visual production. The
 Purity Room is the control/fallback; the Mirror is the later gallery-scale evolution.
 
 ## 5. The Choir — experience and design
 
-### 5.1 The 10-minute audience journey
+### 5.1 The ongoing audience journey
 
 1. **Enter — the clean room.** A warm, slowly breathing choir/drone. The room sounds
    beautiful and slightly empty. Signage explains the piece in one paragraph: the room is
@@ -146,16 +148,16 @@ Purity Room is the control/fallback; the Mirror is the later gallery-scale evolu
    clarifies the choir. The `purity` recovers slowly; the clean state returns gradually, not
    instantly. The piece invites experimentation without instructions beyond the signage.
 5. **The source continues.** The chosen audio source is the bed; the sensor layer modulates
-   and distorts it. The audience can enter and leave; the 10-minute prototype is a listening
-   session; the gallery can run indefinitely. The clean state is the dry source + the room's
-   weather baseline; the sensors add the wet shadow/voices; deactivation restores the dry.
+   and distorts it. The audience can enter and leave; the piece is an ongoing listening
+   environment. The clean state is the dry source + the room's weather baseline; the sensors
+   add the wet shadow/voices; deactivation restores the dry.
 
 **Source-agnostic sensor layer:** ✅ **Decided.** The feed provides a layer of
 distortion/modulation on whatever audio is chosen: Ableton loops, a pre-recorded mix, a
 live mix, or later a CDJ/mixer. The sensor layer is the piece's identity; the source is
 interchangeable. The clean state is the dry source + the room's weather baseline; the
-sensors add the wet shadow/voices; deactivation restores the dry. The 10-minute prototype
-uses a chosen source; the gallery can run indefinitely.
+sensors add the wet shadow/voices; deactivation restores the dry. The piece is ongoing; the
+source can be a loop, pre-recorded mix, or live mix; the sensor layer runs continuously.
 
 ### 5.2 Signal → sound mapping (v1)
 
@@ -177,7 +179,7 @@ uses a chosen source; the gallery can run indefinitely.
 - **Clean = baseline, not zero.** ✅ **Decided.** The room will already contain ambient
   BLE/WiFi from the building and neighbours (home baseline density 33–35;
   `PurityCalculator` currently saturates at 10 devices, giving purity ≈0.31 at rest). The
-  prototype captures a baseline at install/session start and maps the audience's **delta**
+  ongoing piece captures a baseline at install/session start and maps the audience's **delta**
   against it; the `PurityCalculator` gets a baseline/normalization step (implementation
   plan).
 - **The environment sets character, not the amount.** ✅ **Decided.** `rf_warmth` (FM
@@ -187,7 +189,7 @@ uses a chosen source; the gallery can run indefinitely.
   room's weather baseline; the audience's additions are the delta.
 - **Room-level, not per-person.** ✅ **Decided.** Density counts hashed endpoints, not
   people (one phone can be two ids; BLE randomizes). One person off in a group of 5 changes
-  density by ~1/35. The prototype uses a small group (3–5), an RSSI/placement gate so the
+  density by ~1/35. The first ongoing run uses a small group (3–5), an RSSI/placement gate so the
   room's own devices dominate, and a room-level visual. Per-visitor feedback is not
   promised; the piece is an aggregate mirror.
 
@@ -199,7 +201,8 @@ uses a chosen source; the gallery can run indefinitely.
 - **Source-agnostic layer:** the chosen audio source (Ableton loops, pre-recorded mix,
   live mix, later CDJ/mixer) is the bed; the sensors modulate and distort it; the dry source
   is the clean state; the wet layer is the shadow/voices; deactivation restores the dry.
-  The 10-minute prototype uses a chosen source; the gallery can run indefinitely.
+  The piece is ongoing; the source can be a loop, pre-recorded mix, or live mix; the sensor
+  layer runs continuously.
 - **Voices:** a polyphonic synth/choir; each normalized density step adds a voice; a voice
   cap; panning; the proximity controls brightness/register; the churn triggers articulations;
   the timbre should feel human-ish but not literally vocal (avoid uncanny identity claims).
@@ -262,12 +265,14 @@ uses a chosen source; the gallery can run indefinitely.
   from metal); the Pi/hub; the Mac; the audio interface; the speakers; the visual; the
   signage. The final enclosure is later.
 
-### 5.7 Evaluation (first prototype)
+### 5.7 Evaluation (first ongoing run)
 
-- Test with 3–5 people in a gallery-like room for 10 minutes.
+- Run the piece in a gallery-like room for a few hours; observe 3–5 people entering,
+  leaving, and interacting.
 - Observe: Do they notice the shadow? Do they experiment with deactivation? Does the clean
   state feel like a reward? Do they understand what is sensed and what is not? Is the sound
-  compelling for 10 minutes? Does the visual help or distract? Does the rig survive the
+  compelling over the run? Does it hold up for people entering at different times? Does the
+  visual help or distract? Does the rig survive the
   session?
 - Capture a **line-out/board recording of the piece's own audio** (not a room microphone;
   no visitor speech), the questionnaire/interview (consented), the `purity`/density logs,
@@ -281,8 +286,8 @@ same layer as an effects send/return or insert on the DJ mixer, with a class-com
 audio interface providing the line I/O. The DJ mix is the source; the sensors add the
 shadow/voices; the dry/wet and the `purity`/`interference` gating remain; the visual and
 the `wifi_aps`/`wifi_busy`/`rf_warmth` environment layers can be reused. Latency, cueing,
-and the club/performance context are the new problems; the gallery prototype does not
-depend on them. The CDJ/mixer is a later stage, not part of the first prototype.
+and the club/performance context are the new problems; the gallery installation does not
+depend on them. The CDJ/mixer is a later stage, not part of the first ongoing run.
 
 ## 6. Risks and mitigations
 
@@ -325,11 +330,12 @@ The design reviewer found six decisions that change the build.
    state is the room's weather baseline; the audience's additions are the delta.
 3. **Per-visitor legibility or room-level?** ✅ **Decided: room-level aggregate** +
    small-group/RSSI-gated test; no per-person promise.
-4. **10-minute loop = composed arc or reactive?** ✅ **Decided: source-agnostic sensor
+4. **Ongoing piece = composed arc or reactive?** ✅ **Decided: source-agnostic sensor
    layer.** The feed provides a layer of distortion/modulation on whatever audio is chosen:
    Ableton loops, a pre-recorded mix, a live mix, or later a CDJ/mixer. The sensor layer is
-   the piece's identity; the source is interchangeable. The 10-minute prototype uses a
-   chosen source; the gallery can run indefinitely; the CDJ/mixer is a later integration.
+   the piece's identity; the source is interchangeable. The piece is ongoing; the source can
+   be a loop, pre-recorded mix, or live mix; the sensor layer runs continuously; the CDJ/mixer
+   is a later integration.
    The clean state is the dry source + the room's weather baseline; the sensors add the wet
    shadow/voices; deactivation restores the dry.
 5. **Sensing boundary: this room or the building?** ✅ **Decided: room-scale presence**;
@@ -342,7 +348,7 @@ The design reviewer found six decisions that change the build.
 - Sound world: ambient/meditative, choral/uncanny, or rhythmic.
 - Signage tone: poetic vs direct.
 - Visual v1: simple meter vs constellation/radar.
-- Timeline and budget for the prototype vs the full installation.
+- Timeline and budget for the first ongoing run vs the full installation.
 - Choir only, or Choir plus the Purity Room as a side-by-side control.
 - The first source: Ableton loop vs pre-recorded mix (the layer is source-agnostic).
 - The later CDJ/mixer integration details (send/return vs insert, audio interface, latency).
