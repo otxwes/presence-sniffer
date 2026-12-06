@@ -5,6 +5,8 @@
 **Project:** presence-sniffer
 **First context:** gallery / installation, 10-minute prototype loop
 **Approach chosen:** The Choir (first prototype). The Purity Room is the control/fallback; The Mirror is a later gallery-scale evolution.
+**Source model:** the sensor layer is source-agnostic; the first prototype uses a chosen
+audio source (Ableton loop or pre-recorded mix); the CDJ/mixer integration is a later stage.
 
 ## 1. Intent and why
 
@@ -24,6 +26,10 @@ not individuals. The police-detection / `surveillance_*` research lane is **not*
 this installation; the subject is the everyday device broadcast surface, not a claim to
 detect police or roles.
 
+The sensor layer can process whatever audio source is chosen — Ableton loops, a
+pre-recorded mix, a live mix, or later a CDJ/mixer. The source is interchangeable; the
+sensor layer is the piece.
+
 ## 2. Goals, non-goals, anti-goals
 
 ### Goals
@@ -38,12 +44,16 @@ detect police or roles.
   hotplug, fail gracefully, and be operable by a non-author.
 - Be testable with 3–5 people in a gallery-like setting before building the full visual and
   permanent enclosure.
+- Be **source-agnostic**: the same sensor layer can process Ableton loops, a pre-recorded
+  mix, a live mix, and later a CDJ/mixer.
 
 ### Non-goals (for this prototype)
 
 - Detecting police, roles, or identity; using the `surveillance_*`/police-proxy lane.
 - Capturing content, decrypting traffic, cameras, cloud uploads, or retaining raw MACs.
 - A club/performance version; a phone-free staged performance; a commercial product.
+- The CDJ/mixer integration is a later stage; the first prototype is the gallery. The
+  sensor layer is source-agnostic, so the later integration can reuse it.
 - The full Mirror production, the final web visualizer, the permanent enclosure, the
   portable battery rig, GPS, or a calibrated spectrum analyzer.
 - A perfect 1:1 map of every device in the room; the piece is a proxy for the surveillable
@@ -135,14 +145,17 @@ Purity Room is the control/fallback; the Mirror is the later gallery-scale evolu
 4. **The experiment.** The audience notices that turning a device off thins the shadow and
    clarifies the choir. The `purity` recovers slowly; the clean state returns gradually, not
    instantly. The piece invites experimentation without instructions beyond the signage.
-5. **The loop continues.** The musical loop is the piece's stable identity; the audience
-   can enter and leave; the 10-minute prototype is a listening session; the gallery can run
-   indefinitely. The clean state is the loop at baseline; the sensors modulate/distort it.
+5. **The source continues.** The chosen audio source is the bed; the sensor layer modulates
+   and distorts it. The audience can enter and leave; the 10-minute prototype is a listening
+   session; the gallery can run indefinitely. The clean state is the dry source + the room's
+   weather baseline; the sensors add the wet shadow/voices; deactivation restores the dry.
 
-**Composed loop + reactive modulation:** ✅ **Decided.** A fixed musical loop/bed is the
-piece's identity; the sensors modulate and distort it; the 10-minute prototype is a
-listening session, not a scripted state machine. The gallery version can run indefinitely;
-the clean state is the loop at baseline; the audience's devices add the shadow/voices.
+**Source-agnostic sensor layer:** ✅ **Decided.** The feed provides a layer of
+distortion/modulation on whatever audio is chosen: Ableton loops, a pre-recorded mix, a
+live mix, or later a CDJ/mixer. The sensor layer is the piece's identity; the source is
+interchangeable. The clean state is the dry source + the room's weather baseline; the
+sensors add the wet shadow/voices; deactivation restores the dry. The 10-minute prototype
+uses a chosen source; the gallery can run indefinitely.
 
 ### 5.2 Signal → sound mapping (v1)
 
@@ -183,10 +196,10 @@ the clean state is the loop at baseline; the audience's devices add the shadow/v
 - **Base:** a warm, slowly evolving choir/drone (the room's own voice), in a fixed
   scale/key; long reverb; a clear, beautiful “clean” state that the audience wants to
   return to.
-- **Loop + reactive modulation:** the base is a fixed musical loop/bed (the piece's
-  identity); the sensors modulate and distort it; the loop can run indefinitely; the clean
-  state is the loop at baseline; the audience's devices add voices/shadow; deactivation
-  restores the loop.
+- **Source-agnostic layer:** the chosen audio source (Ableton loops, pre-recorded mix,
+  live mix, later CDJ/mixer) is the bed; the sensors modulate and distort it; the dry source
+  is the clean state; the wet layer is the shadow/voices; deactivation restores the dry.
+  The 10-minute prototype uses a chosen source; the gallery can run indefinitely.
 - **Voices:** a polyphonic synth/choir; each normalized density step adds a voice; a voice
   cap; panning; the proximity controls brightness/register; the churn triggers articulations;
   the timbre should feel human-ish but not literally vocal (avoid uncanny identity claims).
@@ -235,10 +248,11 @@ the clean state is the loop at baseline; the audience's devices add the shadow/v
   environment (`wifi_env`, root), Nooelec RF (`rtl_power`, `rf_warmth`); hub + PSUs.
 - **Aggregator:** `presence.aggregator` with `--serial-wifi`/`--serial-ble` by-id,
   `--wifi-env-port 9998`, `--rf-warmth`; OSC to the Mac; `--print` for logs.
-- **Audio:** Mac/Ableton/Max; the Max patch routes `/density`, `/churn`, `/proximity`,
-  `/band_balance`, `/rf_warmth`, `/wifi_aps`, `/wifi_busy`; **add `/purity` and
-  `/interference`**; map to the Choir instrument. ✅ **Confirmed: Ableton Live Suite +
-  Max for Live available.**
+- **Audio:** the chosen source (Ableton loops, pre-recorded mix, live mix; later a
+  CDJ/mixer) → the sensor layer (Max/Ableton effect) → the output. The Max patch routes
+  `/density`, `/churn`, `/proximity`, `/band_balance`, `/rf_warmth`, `/wifi_aps`,
+  `/wifi_busy`; **add `/purity` and `/interference`**; the dry/wet; the clean state; the
+  deactivation. ✅ **Confirmed: Ableton Live Suite + Max for Live available.**
 - **Visual:** a simple meter first; the full visualizer later; the same OSC feed.
 - **Reliability:** systemd target for the feed and the root `wifi_env`; ALFA monitor
   service/udev recovery; Nooelec/`rtl_power` watchdog; static IP/DHCP reservation for the
@@ -259,6 +273,16 @@ the clean state is the loop at baseline; the audience's devices add the shadow/v
   no visitor speech), the questionnaire/interview (consented), the `purity`/density logs,
   and the technical incidents. Iterate the mapping and the signage before the full
   visual/reliability build.
+
+### 5.8 Later integration: CDJ/mixer
+
+The sensor layer is source-agnostic by design. The later CDJ/mixer version can insert the
+same layer as an effects send/return or insert on the DJ mixer, with a class-compliant
+audio interface providing the line I/O. The DJ mix is the source; the sensors add the
+shadow/voices; the dry/wet and the `purity`/`interference` gating remain; the visual and
+the `wifi_aps`/`wifi_busy`/`rf_warmth` environment layers can be reused. Latency, cueing,
+and the club/performance context are the new problems; the gallery prototype does not
+depend on them. The CDJ/mixer is a later stage, not part of the first prototype.
 
 ## 6. Risks and mitigations
 
@@ -301,11 +325,13 @@ The design reviewer found six decisions that change the build.
    state is the room's weather baseline; the audience's additions are the delta.
 3. **Per-visitor legibility or room-level?** ✅ **Decided: room-level aggregate** +
    small-group/RSSI-gated test; no per-person promise.
-4. **10-minute loop = composed arc or reactive?** ✅ **Decided: composed loop + reactive
-   modulation.** A fixed musical loop/bed is the piece's identity; the sensors modulate and
-   distort it; the 10-minute prototype is a listening session; the gallery can run
-   indefinitely; the fallback is the loop at baseline. Not a scripted state machine; not
-   pure reactive.
+4. **10-minute loop = composed arc or reactive?** ✅ **Decided: source-agnostic sensor
+   layer.** The feed provides a layer of distortion/modulation on whatever audio is chosen:
+   Ableton loops, a pre-recorded mix, a live mix, or later a CDJ/mixer. The sensor layer is
+   the piece's identity; the source is interchangeable. The 10-minute prototype uses a
+   chosen source; the gallery can run indefinitely; the CDJ/mixer is a later integration.
+   The clean state is the dry source + the room's weather baseline; the sensors add the wet
+   shadow/voices; deactivation restores the dry.
 5. **Sensing boundary: this room or the building?** ✅ **Decided: room-scale presence**;
    building APs/RF as background weather; venue consent/signage.
 6. **Ableton Suite + Max for Live available?** ✅ **Confirmed: yes.**
@@ -318,3 +344,5 @@ The design reviewer found six decisions that change the build.
 - Visual v1: simple meter vs constellation/radar.
 - Timeline and budget for the prototype vs the full installation.
 - Choir only, or Choir plus the Purity Room as a side-by-side control.
+- The first source: Ableton loop vs pre-recorded mix (the layer is source-agnostic).
+- The later CDJ/mixer integration details (send/return vs insert, audio interface, latency).
