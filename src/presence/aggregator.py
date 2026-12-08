@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import logging
 import signal
 import sys
 import time
@@ -28,6 +29,7 @@ from .purity import PurityCalculator
 from .sensors.rf_sensor import RfReading
 from .sensors.wifi_env import WifiEnvironment
 from .sound import SoundMapper
+from .visual import VisualServer, VisualState
 
 SNAPSHOT_INTERVAL = 0.5  # seconds; feeds audio/viz at 2 Hz
 DEFAULT_RSSI_FLOOR = -80.0  # dBm; farther devices are room-scale noise
@@ -181,6 +183,12 @@ async def main() -> None:
     parser.add_argument("--osc-host", default="127.0.0.1")
     parser.add_argument("--osc-port", type=int, default=9090)
     parser.add_argument(
+        "--visual-port",
+        type=int,
+        default=8080,
+        help="serve the visibility meter HTTP page on this port (0 disables)",
+    )
+    parser.add_argument(
         "--serial-wifi",
         metavar="PORT",
         help="read ESP32 probe-request JSON from this serial port",
@@ -237,6 +245,23 @@ async def main() -> None:
     bus.subscribe("event", scorer.on_event)
     bus.subscribe("snapshot", scorer.on_snapshot)
     bus.subscribe("threat", osc.on_threat)
+
+    # Aggregate-only visibility meter; identical state feeds the page and JSON.
+    visual = VisualState()
+    bus.subscribe("snapshot", visual.on_snapshot)
+    bus.subscribe("purity", visual.on_purity)
+    visual_server: VisualServer | None = None
+    if args.visual_port:
+        visual_server = VisualServer(visual, port=args.visual_port)
+        try:
+            visual_port = visual_server.start()
+        except OSError as exc:
+            visual_server = None
+            logging.getLogger(__name__).warning(
+                "visual meter disabled (bind failed): %s", exc)
+        else:
+            print(f"aggregator: visual meter -> http://127.0.0.1:{visual_port}",
+                  file=sys.stderr)
 
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
@@ -345,6 +370,9 @@ async def main() -> None:
             print(f"task error: {exc!r}", file=sys.stderr)
         else:
             pass
+
+    if visual_server is not None:
+        visual_server.stop()
 
 
 def logging_setup() -> None:
