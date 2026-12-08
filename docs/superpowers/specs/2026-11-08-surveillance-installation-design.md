@@ -75,9 +75,10 @@ sensor layer is the piece.
   room. The first ongoing run should be tested in a gallery-like space, not a loud club.
 - **Duration:** ongoing/always-on; no fixed duration; the audience can enter and leave. The
   first test is a multi-hour run, not a fixed piece.
-- **Network:** no gallery router or Wi-Fi dependency. The installation uses a private
-  `192.168.50.0/24` LAN (Mac `.1`, Pi `.2`): a dedicated travel router with both devices
-  wired to its LAN, or a direct Mac↔Pi Ethernet link with static addresses. SSH, the
+- **Network:** no gallery router or gallery Wi-Fi dependency. The installation uses a
+  private `192.168.50.0/24` LAN (Mac `.1`, Pi `.2`): a dedicated travel router with the Pi
+  wired to its LAN and the Mac on its Wi-Fi (or both wired if the Mac has an Ethernet
+  adapter), or a direct Mac↔Pi Ethernet link using a USB-C Ethernet adapter. SSH, the
   visual, and OSC all use this link; the Pi's Wi-Fi is development-only.
 - **Sensors:** current stack is sufficient: board 1 WiFi probe requests (2.4 GHz), board 2
   BLE adverts (antenna attached), ALFA `wifi_aps`/`wifi_busy` (5 GHz environment), Nooelec
