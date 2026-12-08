@@ -28,6 +28,7 @@ from .threat import SurveillanceScorer
 from .purity import PurityCalculator
 from .sensors.rf_sensor import RfReading
 from .sensors.wifi_env import WifiEnvironment
+from .session_log import SessionLogger
 from .sound import SoundMapper
 from .visual import VisualServer, VisualState
 
@@ -230,10 +231,31 @@ async def main() -> None:
         metavar="SECONDS",
         help="capture a new baseline with the room empty (0 disables)",
     )
+    parser.add_argument(
+        "--log-dir",
+        default="",
+        help="append snapshot/purity/sound JSONL records to this directory (off when empty)",
+    )
     args = parser.parse_args()
 
     logging_setup()
     bus = EventBus()
+
+    # Optional run log: aggregate lanes only, closed in the shutdown block.
+    session_logger: SessionLogger | None = None
+    if args.log_dir:
+        try:
+            session_logger = SessionLogger(args.log_dir)
+        except OSError as exc:
+            logging.getLogger(__name__).warning(
+                "session log disabled (open failed): %s", exc)
+        else:
+            bus.subscribe("snapshot", session_logger.on_snapshot)
+            bus.subscribe("purity", session_logger.on_purity)
+            bus.subscribe("sound", session_logger.on_sound)
+            print(f"aggregator: session log -> {session_logger.path}",
+                  file=sys.stderr)
+
     aggregator = Aggregator(bus, print_events=args.print_events,
                             rssi_floor=args.rssi_floor)
     osc = OscBridge(host=args.osc_host, port=args.osc_port)
@@ -370,6 +392,9 @@ async def main() -> None:
             print(f"task error: {exc!r}", file=sys.stderr)
         else:
             pass
+
+    if session_logger is not None:
+        session_logger.close()
 
     if visual_server is not None:
         visual_server.stop()
