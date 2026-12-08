@@ -75,6 +75,10 @@ sensor layer is the piece.
   room. The first ongoing run should be tested in a gallery-like space, not a loud club.
 - **Duration:** ongoing/always-on; no fixed duration; the audience can enter and leave. The
   first test is a multi-hour run, not a fixed piece.
+- **Network:** no gallery router or Wi-Fi dependency. The installation uses a private
+  `192.168.50.0/24` LAN (Mac `.1`, Pi `.2`): a dedicated travel router with both devices
+  wired to its LAN, or a direct Mac↔Pi Ethernet link with static addresses. SSH, the
+  visual, and OSC all use this link; the Pi's Wi-Fi is development-only.
 - **Sensors:** current stack is sufficient: board 1 WiFi probe requests (2.4 GHz), board 2
   BLE adverts (antenna attached), ALFA `wifi_aps`/`wifi_busy` (5 GHz environment), Nooelec
   `rf_warmth`. Live baseline at home: density 33–35, aps 4–8, busy 2–46, warmth 0.49–0.50.
@@ -258,9 +262,10 @@ source can be a loop, pre-recorded mix, or live mix; the sensor layer runs conti
   deactivation. ✅ **Confirmed: Ableton Live Suite + Max for Live available.**
 - **Visual:** a simple meter first; the full visualizer later; the same OSC feed.
 - **Reliability:** systemd target for the feed and the root `wifi_env`; ALFA monitor
-  service/udev recovery; Nooelec/`rtl_power` watchdog; static IP/DHCP reservation for the
-  Mac; macOS firewall; the loop continues at baseline if sensors fail (no floor simulator;
-  a status cue); a runbook and a start/stop script.
+  service/udev recovery; Nooelec/`rtl_power` watchdog; a private installation LAN
+  (dedicated travel router or direct Mac↔Pi Ethernet with static addresses) so no gallery
+  router is required; macOS firewall; the loop continues at baseline if sensors fail (no
+  floor simulator; a status cue); a runbook and a start/stop script.
 - **Enclosure/placement:** antenna separation (ALFA/SDR ≥10 cm; BLE/WiFi antennas away
   from metal); the Pi/hub; the Mac; the audio interface; the speakers; the visual; the
   signage. The final enclosure is later.

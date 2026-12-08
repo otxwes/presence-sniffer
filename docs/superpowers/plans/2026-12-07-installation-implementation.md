@@ -4,7 +4,7 @@
 
 **Goal:** Turn the existing presence-sniffer feed into the first ongoing Choir installation: baseline-relative presence drives a source-agnostic distortion/modulation layer, with a room-scale sensor gate, a v1 visibility meter, session logging, auto-start/recovery, and a multi-hour 3–5 person evaluation.
 
-**Architecture:** Python owns sensing, baseline/delta purity, room-scale gating, sound mapping, OSC, visual state, and logging. Max/Ableton owns the audio: a Max for Live audio effect receives six derived control values and applies voices + corrosion to whatever source is on the track. A stdlib HTTP server on the aggregator serves the v1 meter; systemd on the Pi runs the feed and the root ALFA capture, with an ALFA watchdog and a Max-side OSC watchdog for fail-safe dry audio.
+**Architecture:** Python owns sensing, baseline/delta purity, room-scale gating, sound mapping, OSC, visual state, and logging. Max/Ableton owns the audio: a Max for Live audio effect receives seven derived control values and applies voices + corrosion to whatever source is on the track. A stdlib HTTP server on the aggregator serves the v1 meter; systemd on the Pi runs the feed and the root ALFA capture, with an ALFA watchdog and a Max-side OSC watchdog for fail-safe dry audio.
 
 **Tech Stack:** Python 3.11+, asyncio, pytest, python-osc (already installed), stdlib `http.server`, Max 8 / Max for Live, Ableton Live Suite, Raspberry Pi 5 + systemd.
 
@@ -16,9 +16,10 @@ These are defaults, not new design decisions. Override any of them before execut
 
 - **First source:** a user-supplied track/loop in Ableton (any 2–3 minute loop works for the bench); no audio files are committed to the repo.
 - **Sound world:** warm choral drone, D minor pentatonic, 8 voices, long reverb; the shadow is saturation + short comb/delay + darkening, musical rather than harsh.
-- **Signage:** direct/plain, not poetic (copy in Task 11).
+- **Signage:** direct/plain, not poetic (copy in Task 12).
 - **Visual v1:** simple purity meter + anonymous aggregate dot field + environment bands; full constellation later.
 - **Control:** Choir only for the first run; Purity Room remains the fallback, not a simultaneous second room.
+- **Installation network:** a private `192.168.50.0/24` LAN (Mac `.1`, Pi `.2`); a dedicated travel router is the gallery default, direct Ethernet is the zero-extra-hardware fallback. No gallery router or Wi-Fi dependency.
 - **CDJ/mixer:** deferred; the derived-control OSC layer is the integration point for the later send/return version.
 
 ## Global Constraints
@@ -31,6 +32,7 @@ These are defaults, not new design decisions. Override any of them before execut
 - **Environment = character, presence = amount.** `purity`/`interference` gates the shadow level; `rf_warmth`/`wifi_aps`/`wifi_busy` color its timbre.
 - Purity envelope: fast attack 0.4 s, slow release 8 s. The code is the source of truth.
 - Room-scale presence: an RSSI floor excludes far-away devices; building APs/RF are background weather, not audience presence.
+- **No gallery router dependency.** The installation link is a private `192.168.50.0/24` LAN (Mac `.1`, Pi `.2`), via a dedicated travel router or a direct Ethernet cable; SSH, visual, and OSC all use the private link. Use IPs, not `sniffer.local`, at the gallery.
 - The piece is ongoing/always-on; no fixed duration. The first test is a multi-hour run with 3–5 people observing inside it.
 - No floor simulator. Sensor failure falls back to the dry source plus a status cue.
 - Evaluation audio is a line-out/board recording only; no room microphone, no visitor speech.
@@ -41,10 +43,10 @@ These are defaults, not new design decisions. Override any of them before execut
 The spec implies these conditions but no single test below covers all of them; each line is pinned to the task that owns it.
 
 1. **High ambient baseline.** A room already at density 33–35 must read as clean (purity ≈ 1.0) at baseline, while one new nearby phone still moves purity. Pinned in Tasks 2 and 4.
-2. **Edge-of-room devices.** A device below the RSSI floor must not count as presence; a device inside the room must. Pinned in Task 3, calibrated in Task 12.
-3. **Sensor dropout.** If the ALFA, Nooelec, or a serial board disappears mid-run, the feed must not freeze at a loud shadow or show stale data as live. Pinned in Task 3 (stale decay) and Task 10 (hotplug/recovery).
-4. **OSC loss.** If the aggregator or network stops, the wet layer must not stay stuck; the audio must return to dry within a few seconds. Pinned in Task 9 (Max watchdog) and Task 10 (kill test).
-5. **Non-author recovery.** A non-author must be able to tell whether the rig is healthy and recover it: ALFA not in monitor mode, missing baseline, port conflict, stale visual. Pinned in Task 10 (preflight) and Task 11 (runbook).
+2. **Edge-of-room devices.** A device below the RSSI floor must not count as presence; a device inside the room must. Pinned in Task 3, calibrated in Task 13.
+3. **Sensor dropout.** If the ALFA, Nooelec, or a serial board disappears mid-run, the feed must not freeze at a loud shadow or show stale data as live. Pinned in Task 3 (stale decay) and Task 11 (hotplug/recovery).
+4. **OSC loss.** If the aggregator or network stops, the wet layer must not stay stuck; the audio must return to dry within a few seconds. Pinned in Task 9 (Max watchdog) and Task 11 (kill test).
+5. **Non-author recovery.** A non-author must be able to tell whether the rig is healthy and recover it: private link down, ALFA not in monitor mode, missing baseline, port conflict, stale visual. Pinned in Task 10 (link), Task 11 (preflight), and Task 12 (runbook).
 
 ---
 
@@ -79,8 +81,8 @@ The spec implies these conditions but no single test below covers all of them; e
 - `deploy/systemd/presence-feed.service`, `presence-wifi-env.service`, `presence.target`.
 - `deploy/systemd/alfa-watch.service`, `alfa-watch.timer`, `deploy/bin/alfa-watch.sh`.
 - `deploy/presence.env.example`, `deploy/install.sh`.
-- `scripts/preflight.sh`, `scripts/record-lineout.sh`, `scripts/send_test_osc.py`.
-- `docs/RUNBOOK.md`, `docs/SIGNAGE.md`.
+- `scripts/choir-link.sh`, `scripts/preflight.sh`, `scripts/record-lineout.sh`, `scripts/send_test_osc.py`.
+- `docs/NETWORK.md`, `docs/RUNBOOK.md`, `docs/SIGNAGE.md`.
 
 ---
 
@@ -768,7 +770,57 @@ git commit -m "feat: Max for Live choir sensor layer"
 
 ---
 
-### Task 10: Pi reliability, watchdog, and preflight
+### Task 10: Self-contained installation network
+
+**Files:**
+- Create: `docs/NETWORK.md`
+- Create: `scripts/choir-link.sh`
+- Create: `deploy/presence.env.example`
+- Modify: `BENCH.md`
+
+**Interfaces:**
+- Private LAN `192.168.50.0/24`; Mac `192.168.50.1`, Pi `192.168.50.2`; `OSC_HOST=192.168.50.1`; visual `http://192.168.50.2:8080/`; SSH `otxwes@192.168.50.2`.
+- **Primary (gallery):** a dedicated travel router on LAN `192.168.50.0/24` (router `.254`), DHCP on, static leases Mac `.1` / Pi `.2`, WAN unplugged. The Pi's existing DHCP Ethernet profile connects with no changes; disable the router's Wi-Fi if both devices are wired.
+- **Fallback (no extra hardware):** a direct Mac↔Pi Ethernet cable. `scripts/choir-link.sh up` creates/activates a NetworkManager profile `choir-link` on `eth0` with `192.168.50.2/24`, `never-default`, IPv6 disabled, and autoconnect; the Mac's Ethernet service is set manually to `192.168.50.1/24` with no router. `down` restores the previous profile; `status` prints the address and pings the Mac. If the built-in `eth0` must stay on home DHCP, set `CHOIR_IFACE=eth1` and use a USB Ethernet adapter.
+- `deploy/presence.env.example` sets `OSC_HOST=192.168.50.1` and documents the serial by-id placeholders.
+- No mDNS dependency at the gallery; use the IPs. `sniffer.local` remains a home convenience.
+
+- [ ] **Step 1: Write the network doc**
+
+`docs/NETWORK.md` explains the topology, the travel-router mode (recommended), the direct-Ethernet mode, the Mac `networksetup -listallnetworkservices` / `sudo networksetup -setmanual "<Ethernet Service>" 192.168.50.1 255.255.255.0` commands, the Pi `choir-link` profile, and troubleshooting: no DHCP, wrong subnet, macOS firewall blocking UDP 9090/8080, the Pi's `wlan0` scanning as a self-signal, and verification with `ping`, `ssh`, `curl`, and `nc -u`.
+
+- [ ] **Step 2: Write the Pi link helper**
+
+`scripts/choir-link.sh up|down|status` (bash, `set -euo pipefail`). `up` creates the profile if missing, otherwise modifies it:
+
+```bash
+sudo nmcli connection add type ethernet ifname "${CHOIR_IFACE:-eth0}" con-name choir-link \
+  ipv4.method manual ipv4.addresses 192.168.50.2/24 \
+  ipv4.never-default yes ipv6.method disabled
+sudo nmcli connection modify choir-link connection.autoconnect yes
+sudo nmcli connection up choir-link
+```
+
+`down` brings the profile down and reconnects the previous DHCP profile if it exists; `status` prints `ip -4 addr show "${CHOIR_IFACE:-eth0}"` and `ping -c1 -W1 192.168.50.1`. Warn that `up` drops an SSH session on that interface; reconnect at `.2`.
+
+- [ ] **Step 3: Configure the Mac and test the direct link**
+
+Find the Ethernet service, set it manually to `192.168.50.1/24` with no router, connect the cable, and run `scripts/choir-link.sh up` on the Pi. From the Mac verify: `ping 192.168.50.2`, `ssh otxwes@192.168.50.2`, `curl http://192.168.50.2:8080/state.json`, and a test OSC send to `192.168.50.1:9090`. Reboot the Pi and confirm the link returns without a console.
+
+- [ ] **Step 4: Test the travel-router mode**
+
+Configure the router's LAN to `192.168.50.0/24` (router `.254`), DHCP on, static leases Mac `.1` and Pi `.2`; leave WAN unplugged; disable Wi-Fi if both devices are wired. Connect the Pi and Mac to LAN ports and repeat the Step 3 checks. Confirm the Pi's existing DHCP profile connects without changes. Record both modes and the chosen one in `docs/NETWORK.md` and `BENCH.md`.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add docs/NETWORK.md scripts/choir-link.sh deploy/presence.env.example BENCH.md
+git commit -m "ops: self-contained installation LAN (travel router or direct Ethernet)"
+```
+
+---
+
+### Task 11: Pi reliability, watchdog, and preflight
 
 **Files:**
 - Create: `deploy/systemd/presence-feed.service`
@@ -777,21 +829,20 @@ git commit -m "feat: Max for Live choir sensor layer"
 - Create: `deploy/systemd/alfa-watch.service`
 - Create: `deploy/systemd/alfa-watch.timer`
 - Create: `deploy/bin/alfa-watch.sh`
-- Create: `deploy/presence.env.example`
 - Create: `deploy/install.sh`
 - Create: `scripts/preflight.sh`
 - Modify: `BENCH.md`
 
 **Interfaces:**
 - `presence.target` wants `presence-feed.service` and `presence-wifi-env.service`.
-- `/etc/presence.env` provides `WIFI_PORT`, `BLE_PORT`, `OSC_HOST`, `RSSI_FLOOR`. The ALFA capture auto-excludes the Pi's `wlan0` MAC; `WIFI_EXCLUDE` is only for a manual extra exclusion.
+- `/etc/presence.env` provides `WIFI_PORT`, `BLE_PORT`, `OSC_HOST`, `RSSI_FLOOR`. `OSC_HOST=192.168.50.1` (the Mac on the private LAN from Task 10). The ALFA capture auto-excludes the Pi's `wlan0` MAC; `WIFI_EXCLUDE` is only for a manual extra exclusion.
 - `presence-feed.service` runs the aggregator with `--serial-wifi ${WIFI_PORT} --serial-ble ${BLE_PORT} --wifi-env-port 9998 --rf-warmth --osc-host ${OSC_HOST} --osc-port 9090 --rssi-floor ${RSSI_FLOOR} --baseline state/baseline.json --visual-port 8080 --log-dir logs --print`.
 - `presence-wifi-env.service` runs as root: `python -m presence.sensors.wifi_env --iface wlan1 --udp-port 9998`.
 - `alfa-watch.timer` runs every 10 s after boot; the script restores monitor mode if `wlan1` exists but is not monitor, and exits quietly if the interface is absent.
 
 - [ ] **Step 1: Write the units and scripts**
 
-Use `Restart=always`, `RestartSec=2`, `WorkingDirectory=/home/otxwes/presence-bench`, and the venv Python at `/home/otxwes/.venvs/presence/bin/python`. `deploy/install.sh` must be idempotent, require root, support `--dry-run`, copy units and the ALFA script, create `/etc/presence.env` from the example only if missing, run `systemctl daemon-reload`, and enable `presence.target` + `alfa-watch.timer`. `scripts/preflight.sh` checks: target active, `wlan1` in monitor mode, baseline file non-empty, `/state.json` fresh (parse `stale` with Python), no `<` placeholders left in `/etc/presence.env`, and at least 1 GB free; print PASS/FAIL per line and exit non-zero on failure.
+Use `Restart=always`, `RestartSec=2`, `WorkingDirectory=/home/otxwes/presence-bench`, and the venv Python at `/home/otxwes/.venvs/presence/bin/python`. `deploy/install.sh` must be idempotent, require root, support `--dry-run`, copy units and the ALFA script, create `/etc/presence.env` from the example only if missing, run `systemctl daemon-reload`, and enable `presence.target` + `alfa-watch.timer`. `scripts/preflight.sh` checks: target active, `wlan1` in monitor mode, baseline file non-empty, `/state.json` fresh (parse `stale` with Python), the Mac reachable at `192.168.50.1`, no `<` placeholders left in `/etc/presence.env`, and at least 1 GB free; print PASS/FAIL per line and exit non-zero on failure.
 
 - [ ] **Step 2: Syntax-check and verify the units**
 
@@ -803,8 +854,8 @@ Expected: no errors (warnings about the environment file are acceptable until `/
 
 - [ ] **Step 3: Deploy and start**
 
-On the Pi, copy the repo to `~/presence-bench`, fill `/etc/presence.env` from `ls /dev/serial/by-id/` and the Mac's LAN IP, then `sudo ./deploy/install.sh`. Run `sudo systemctl start presence.target` and `./scripts/preflight.sh`.
-Expected: all checks PASS; the visual responds on `http://sniffer.local:8080/`.
+On the Pi, copy the repo to `~/presence-bench`, fill `/etc/presence.env` from `ls /dev/serial/by-id/` with `OSC_HOST=192.168.50.1`, then `sudo ./deploy/install.sh`. Run `sudo systemctl start presence.target` and `./scripts/preflight.sh`.
+Expected: all checks PASS; the visual responds on `http://192.168.50.2:8080/`.
 
 - [ ] **Step 4: Prove recovery**
 
@@ -813,6 +864,7 @@ Expected: all checks PASS; the visual responds on `http://sniffer.local:8080/`.
 - Unplug the Nooelec; wait 11 s; `rf_warmth` goes to zero; replug; it recovers.
 - `sudo systemctl restart presence-feed`; the feed returns and the visual refreshes.
 - Stop the feed; confirm the Max device goes dry within 3 s (Task 9 watchdog); start it again.
+- Unplug and replug the private Ethernet cable; confirm the Pi returns at `.2` and the Mac can SSH/curl. Reboot the Pi; confirm the same without a console.
 
 Record each command and observed result in `BENCH.md`.
 
@@ -825,7 +877,7 @@ git commit -m "ops: systemd target, ALFA watchdog, preflight for the Pi"
 
 ---
 
-### Task 11: Runbook, signage, and line-out recording
+### Task 12: Runbook, signage, and line-out recording
 
 **Files:**
 - Create: `docs/RUNBOOK.md`
@@ -834,13 +886,13 @@ git commit -m "ops: systemd target, ALFA watchdog, preflight for the Pi"
 - Modify: `PLAN.md`
 
 **Interfaces:**
-- Runbook sections: signal flow; pre-flight; baseline capture with the room empty; start/stop; calibration (RSSI sweep, voice cap, shadow balance); multi-hour observation protocol; failure/recovery table; shutdown and log collection.
+- Runbook sections: signal flow; the private installation LAN (link to `docs/NETWORK.md`); pre-flight; baseline capture with the room empty; start/stop; calibration (RSSI sweep, voice cap, shadow balance); multi-hour observation protocol; failure/recovery table; shutdown and log collection.
 - Signage copy must state what is sensed, what is not, and the invitation to experiment.
 - `scripts/record-lineout.sh --device INDEX --out FILE [--duration SECONDS]` records stereo 48 kHz from the Mac audio interface with `ffmpeg -f avfoundation`; it must never select a microphone input.
 
 - [ ] **Step 1: Write the runbook**
 
-Include the exact commands from Tasks 4, 10, and 12, the baseline procedure (stop the feed, run the aggregator once with `--capture-baseline 20` while the room is empty, confirm the JSON, restart the feed), and the observation protocol: 3–5 people, note entry/exit and device-off/on times, ask the spec's questions, record line-out only, keep an incident log, collect `logs/session-*.jsonl`.
+Include the private-LAN setup from `docs/NETWORK.md` (travel router primary, direct Ethernet fallback; SSH `otxwes@192.168.50.2`, visual `http://192.168.50.2:8080/`), the exact commands from Tasks 4, 10, 11, and 13, the baseline procedure (stop the feed, run the aggregator once with `--capture-baseline 20` while the room is empty, confirm the JSON, restart the feed), and the observation protocol: 3–5 people, note entry/exit and device-off/on times, ask the spec's questions, record line-out only, keep an incident log, collect `logs/session-*.jsonl`.
 
 - [ ] **Step 2: Write the signage**
 
@@ -879,7 +931,7 @@ git commit -m "docs: installation runbook, signage, and line-out recording"
 
 ---
 
-### Task 12: Bench calibration and the multi-hour run
+### Task 13: Bench calibration and the multi-hour run
 
 **Files:**
 - Modify: `BENCH.md`
@@ -903,7 +955,7 @@ Confirm the Max device follows live sensors (not just the sender): clean at base
 
 - [ ] **Step 4: Run the multi-hour session**
 
-Run for at least 2–3 hours with 3–5 people entering and leaving. Record line-out audio, session JSONL, incident notes, and consented questionnaire/interview notes. Observe: do people notice the shadow, experiment with deactivation, understand what is sensed, and find the clean state rewarding? Does the sound hold up for people entering at different times? Does the rig survive?
+Run for at least 2–3 hours with 3–5 people entering and leaving, on the private LAN from Task 10 (no gallery router). Record line-out audio, session JSONL, incident notes, and consented questionnaire/interview notes. Observe: do people notice the shadow, experiment with deactivation, understand what is sensed, and find the clean state rewarding? Does the sound hold up for people entering at different times? Does the rig survive?
 
 - [ ] **Step 5: Record evidence and iterate**
 
@@ -920,28 +972,28 @@ git commit -m "bench: first multi-hour Choir run evidence"
 
 **Spec coverage**
 
-- §1 intent/ethics → Global Constraints; Tasks 7 (aggregate visual), 11 (signage).
-- §2 goals/non-goals → Tasks 2–12; CDJ explicitly deferred.
-- §3 constraints → Global Constraints; Tasks 10–12.
+- §1 intent/ethics → Global Constraints; Tasks 7 (aggregate visual), 12 (signage).
+- §2 goals/non-goals → Tasks 2–13; CDJ explicitly deferred.
+- §3 constraints → Global Constraints; Tasks 10–13 (private LAN, reliability, run).
 - §4 approach B (Choir) → Tasks 5, 6, 9.
-- §5.1 journey → Tasks 5, 7, 9, 12.
+- §5.1 journey → Tasks 5, 7, 9, 13.
 - §5.2 mapping table → Task 5 formulas; `band_balance` → `color`, `rf_warmth`/`wifi_aps`/`wifi_busy` → `texture` + raw OSC, `surveillance_*` unused.
-- §5.2b baseline/gating/room-level → Tasks 2, 3, 4, 12.
+- §5.2b baseline/gating/room-level → Tasks 2, 3, 4, 13.
 - §5.3 sound design → Tasks 5, 9.
-- §5.4 visual/signage → Tasks 7, 11.
-- §5.5 ethics → Global Constraints; Tasks 7, 11.
-- §5.6 architecture/reliability → Tasks 3, 4, 6–11.
-- §5.7 evaluation → Tasks 8, 11, 12.
+- §5.4 visual/signage → Tasks 7, 12.
+- §5.5 ethics → Global Constraints; Tasks 7, 12.
+- §5.6 architecture/reliability → Tasks 3, 4, 6–11 (including the private LAN in Task 10 and systemd in Task 11).
+- §5.7 evaluation → Tasks 8, 12, 13.
 - §5.8 CDJ later → Plan defaults; not built.
-- §6 risks → Review Focus; Tasks 3, 9, 10.
+- §6 risks → Review Focus; Tasks 3, 9, 10, 11.
 - §7 builder work → all tasks.
 - §8 decisions → Global Constraints; Tasks 2–4.
 
-**Type consistency:** `PurityBaseline(density, churn, proximity, captured_at, sample_count)` is used identically in Tasks 1, 2, 4, 5. `SoundState` fields in Task 5 match the OSC addresses in Task 6 and the Max inputs in Task 9. `VisualState.to_dict()` keys match the page in Task 7. `SessionLogger` record kinds match Task 8.
+**Type consistency:** `PurityBaseline(density, churn, proximity, captured_at, sample_count)` is used identically in Tasks 1, 2, 4, 5. `SoundState` fields in Task 5 match the OSC addresses in Task 6 and the Max inputs in Task 9. `VisualState.to_dict()` keys match the page in Task 7. `SessionLogger` record kinds match Task 8. The private LAN addresses (`192.168.50.1` Mac, `192.168.50.2` Pi) are identical in Tasks 10–13.
 
-**Review Focus check:** baseline (Task 2), edge devices (Task 3), sensor dropout (Tasks 3, 10), OSC loss (Tasks 9, 10), operator recovery (Tasks 10, 11). Each has a test or a named manual check.
+**Review Focus check:** baseline (Task 2), edge devices (Tasks 3, 13), sensor dropout (Tasks 3, 11), OSC loss (Tasks 9, 11), operator recovery (Tasks 10, 11, 12). Each has a test or a named manual check.
 
-**Proportion:** the Python tasks carry the tests; the Max/Ableton and systemd tasks are manual acceptance checks because they cannot be unit-tested in this repo. The plan does not transcribe the audio graph or the HTML.
+**Proportion:** the Python tasks carry the tests; the Max/Ableton, network, and systemd tasks are manual acceptance checks because they cannot be unit-tested in this repo. The plan does not transcribe the audio graph, the router UI, or the HTML.
 
 ## Execution Handoff
 
@@ -950,6 +1002,6 @@ Plan complete and saved to `docs/superpowers/plans/2026-12-07-installation-imple
 - **Subagent-driven** — a fresh subagent implements each task and a fresh reviewer checks it before the next one starts. Best for Tasks 1–8, where the modules share interfaces and a baseline/purity mistake would invalidate the run.
 - **Native** — I implement every task in this session, then one fresh reviewer checks the branch. Fastest, but the Max/Ableton and systemd steps still need your hands and ears.
 
-For this plan I recommend **subagent-driven for Tasks 1–8, then native/human for Tasks 9–12**: the Python interfaces are precise enough to delegate, while the audio build and the multi-hour run need your listening and the physical rig.
+For this plan I recommend **subagent-driven for Tasks 1–8, then native/human for Tasks 9–13**: the Python interfaces are precise enough to delegate, while the audio build, the private LAN, and the multi-hour run need your listening, your hardware, and the physical rig.
 
 Does the plan capture what you want, and which approach should we use?
