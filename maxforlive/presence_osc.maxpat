@@ -20,8 +20,8 @@
 					"maxclass": "newobj",
 					"text": "Tigersniff /density /churn /proximity /band_balance /rf_warmth /wifi_aps /wifi_busy /purity /interference /voice_count /voice_brightness /articulation /shadow /texture /color /dry_wet",
 					"numinlets": 1,
-					"numoutlets": 16,
-					"outlettype": ["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
+					"numoutlets": 17,
+					"outlettype": ["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
 					"patching_rect": [50, 100, 720, 23],
 					"comment": "route OSC addresses -> change their name to 'Tigersniff OSCRoute' if using the OSC extras"
 				}
@@ -32,8 +32,8 @@
 					"maxclass": "newobj",
 					"text": "OSC-route /density /churn /proximity /band_balance /rf_warmth /wifi_aps /wifi_busy /purity /interference /voice_count /voice_brightness /articulation /shadow /texture /color /dry_wet",
 					"numinlets": 1,
-					"numoutlets": 16,
-					"outlettype": ["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
+					"numoutlets": 17,
+					"outlettype": ["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
 					"patching_rect": [50, 100, 720, 23],
 					"comment": "expected addresses from python osc_bridge.py"
 				}
