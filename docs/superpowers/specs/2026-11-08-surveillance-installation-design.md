@@ -76,10 +76,10 @@ sensor layer is the piece.
 - **Duration:** ongoing/always-on; no fixed duration; the audience can enter and leave. The
   first test is a multi-hour run, not a fixed piece.
 - **Network:** no gallery router or gallery Wi-Fi dependency. The installation uses a
-  private `192.168.50.0/24` LAN (Mac `.1`, Pi `.2`): a dedicated travel router with the Pi
-  wired to its LAN and the Mac on its Wi-Fi (or both wired if the Mac has an Ethernet
-  adapter), or a direct Mac↔Pi Ethernet link using a USB-C Ethernet adapter. SSH, the
-  visual, and OSC all use this link; the Pi's Wi-Fi is development-only.
+  private `192.168.50.0/24` LAN (Mac `.1`, Pi `.2`): a direct Mac↔Pi Ethernet link using a
+  USB-C Ethernet adapter (primary; the Pi and Mac sit together), or a dedicated travel
+  router with the Pi wired to its LAN and the Mac on its Wi-Fi (if they must be separated).
+  SSH, the visual, and OSC all use this link; the Pi's Wi-Fi is development-only.
 - **Sensors:** current stack is sufficient: board 1 WiFi probe requests (2.4 GHz), board 2
   BLE adverts (antenna attached), ALFA `wifi_aps`/`wifi_busy` (5 GHz environment), Nooelec
   `rf_warmth`. Live baseline at home: density 33–35, aps 4–8, busy 2–46, warmth 0.49–0.50.
@@ -264,8 +264,9 @@ source can be a loop, pre-recorded mix, or live mix; the sensor layer runs conti
 - **Visual:** a simple meter first; the full visualizer later; the same OSC feed.
 - **Reliability:** systemd target for the feed and the root `wifi_env`; ALFA monitor
   service/udev recovery; Nooelec/`rtl_power` watchdog; a private installation LAN
-  (dedicated travel router or direct Mac↔Pi Ethernet with static addresses) so no gallery
-  router is required; macOS firewall; the loop continues at baseline if sensors fail (no
+  (direct Mac↔Pi Ethernet with static addresses, or a dedicated travel router if the
+  devices must be separated) so no gallery router is required; macOS firewall; the loop
+  continues at baseline if sensors fail (no
   floor simulator; a status cue); a runbook and a start/stop script.
 - **Enclosure/placement:** antenna separation (ALFA/SDR ≥10 cm; BLE/WiFi antennas away
   from metal); the Pi/hub; the Mac; the audio interface; the speakers; the visual; the
