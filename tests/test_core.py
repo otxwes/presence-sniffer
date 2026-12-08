@@ -143,7 +143,7 @@ def test_crowd_proxy_sensor_is_bus_wired_but_unimplemented():
         bus = EventBus()
         agg = Aggregator(bus)
         ev1 = PresenceEvent("d1", "sim", rssi=-40)
-        ev2 = PresenceEvent("d2", "sim", rssi=-90)
+        ev2 = PresenceEvent("d2", "sim", rssi=-70)
         await agg.on_event(ev1)
         await agg.on_event(ev2)
         await agg.on_event(ev1)  # duplicate should not bump churn twice

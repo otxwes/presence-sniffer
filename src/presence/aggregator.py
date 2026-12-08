@@ -22,6 +22,9 @@ from .sensors.rf_sensor import RfReading
 from .sensors.wifi_env import WifiEnvironment
 
 SNAPSHOT_INTERVAL = 0.5  # seconds; feeds audio/viz at 2 Hz
+DEFAULT_RSSI_FLOOR = -80.0  # dBm; farther devices are room-scale noise
+ENV_STALE_SECONDS = 10.0  # drop ALFA wifi-environment values after this gap
+RF_STALE_SECONDS = 10.0  # drop SDR rf_warmth after this gap
 
 
 class Aggregator:
@@ -29,17 +32,23 @@ class Aggregator:
 
     WINDOW_SECONDS = 6.0  # presence window for density/churn
 
-    def __init__(self, bus: EventBus, print_events: bool = False) -> None:
+    def __init__(self, bus: EventBus, print_events: bool = False,
+                 rssi_floor: float = DEFAULT_RSSI_FLOOR) -> None:
         self.bus = bus
         self.print_events = print_events
+        self.rssi_floor = rssi_floor
         self._seen: dict[str, PresenceEvent] = {}
         self._arrivals: list[float] = []
         self._latest: PresenceSnapshot = PresenceSnapshot()
         self._wifi_aps: int = 0
         self._wifi_busy: float = 0.0
         self._rf_warmth: float = 0.0
+        self._env_ts: float = 0.0
+        self._rf_ts: float = 0.0
 
     async def on_event(self, event: PresenceEvent) -> None:
+        if event.rssi < self.rssi_floor:
+            return
         prev = self._seen.get(event.device_id)
         if prev is None:
             self._arrivals.append(event.ts)
@@ -51,17 +60,21 @@ class Aggregator:
     async def on_environment(self, env: WifiEnvironment) -> None:
         self._wifi_aps = env.aps
         self._wifi_busy = env.busy
+        self._env_ts = time.time()
         if self.print_events:
             print(f"[env] aps={env.aps} busy={env.busy:.1f}", file=sys.stderr)
 
     async def on_rf(self, rf: RfReading) -> None:
         self._rf_warmth = rf.warmth
+        self._rf_ts = time.time()
         if self.print_events:
             print(f"[rf] warmth={rf.warmth:.2f} floor={rf.floor:.1f} "
                   f"peak={rf.peak:.1f}", file=sys.stderr)
 
-    def _make_snapshot(self) -> PresenceSnapshot:
-        now = time.time()
+    def _make_snapshot(self, now: float | None = None) -> PresenceSnapshot:
+        now = time.time() if now is None else now
+        env_stale = now - self._env_ts > ENV_STALE_SECONDS
+        rf_stale = now - self._rf_ts > RF_STALE_SECONDS
         events = [e for e in self._seen.values() if now - e.ts <= self.WINDOW_SECONDS]
         self._seen = {e.device_id: e for e in events}
         self._arrivals = [t for t in self._arrivals if now - t <= self.WINDOW_SECONDS]
@@ -78,8 +91,10 @@ class Aggregator:
 
         return PresenceSnapshot(
             ts=now, density=density, churn=churn, proximity=proximity,
-            band_balance=band_balance, rf_warmth=self._rf_warmth,
-            wifi_aps=self._wifi_aps, wifi_busy=self._wifi_busy,
+            band_balance=band_balance,
+            rf_warmth=0.0 if rf_stale else self._rf_warmth,
+            wifi_aps=0 if env_stale else self._wifi_aps,
+            wifi_busy=0.0 if env_stale else self._wifi_busy,
             by_class=by_class,
         )
 
@@ -181,11 +196,18 @@ async def main() -> None:
     parser.add_argument("--rf-band", default="88M:108M:200k")
     parser.add_argument("--rf-interval", type=float, default=2.0)
     parser.add_argument("--rf-gain", type=int, default=42)
+    parser.add_argument(
+        "--rssi-floor",
+        type=float,
+        default=DEFAULT_RSSI_FLOOR,
+        help="ignore events weaker than this RSSI in dBm (-100 disables)",
+    )
     args = parser.parse_args()
 
     logging_setup()
     bus = EventBus()
-    aggregator = Aggregator(bus, print_events=args.print_events)
+    aggregator = Aggregator(bus, print_events=args.print_events,
+                            rssi_floor=args.rssi_floor)
     osc = OscBridge(host=args.osc_host, port=args.osc_port)
     bus.subscribe("event", aggregator.on_event)
     bus.subscribe("environment", aggregator.on_environment)
