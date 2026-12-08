@@ -1,14 +1,15 @@
 """Exhibition mode: derive a single /purity lane from PresenceSnapshots.
 
 Concept (visitor-facing): the room's audio is pristine when the RF
-environment is clean — devices off or outside. Any device the sensors hear
+environment is clean — clean = baseline, not zero. A room sitting at its
+quiet-state baseline is pristine; only the *delta* above that baseline
 degrades purity. This is a *presence* incentive, not an identity penalty:
 nothing here knows or shows who.
 
-Scoring
-    interference = 0.55*proximity   (closest device dominates audibly)
-                 + 0.30*density     (crowd saturation, half-life ramp)
-                 + 0.15*churn       (restlessness / new arrivals)
+Scoring (each term is the positive delta above the baseline, normalized)
+    interference = 0.55*proximity_delta  (closest device dominates audibly)
+                 + 0.30*density_delta    (crowd saturation, half-life ramp)
+                 + 0.15*churn_delta      (restlessness / new arrivals)
     purity = 1 - interference, smoothed with an asymmetric envelope:
         - fast attack  (0.4s tau)   - walking in degrades immediately
         - slow release (8s tau)     - leaving lets the room *recover*
@@ -20,11 +21,17 @@ import math
 import time
 from dataclasses import dataclass, field
 
+from .baseline import PurityBaseline
 from .events import PresenceSnapshot
 
-DENSITY_SATURATE = 10  # devices at which density term hits 1.0
+DENSITY_DELTA_SATURATE = 8.0  # density above baseline at which term hits 1.0
+CHURN_DELTA_SATURATE = 2.0    # churn above baseline at which term hits 1.0
+PROXIMITY_DELTA_SATURATE = 0.5  # proximity above baseline at which term hits 1.0
 ATTACK_TAU = 0.4
 RELEASE_TAU = 8.0
+
+_ZERO_BASELINE = PurityBaseline(density=0.0, churn=0.0, proximity=0.0,
+                                captured_at=0.0, sample_count=0)
 
 
 @dataclass(slots=True)
@@ -49,18 +56,35 @@ class PurityCalculator:
     W_DENSITY = 0.30
     W_CHURN = 0.15
 
-    def __init__(self, clock=time.time) -> None:
+    def __init__(self, clock=time.time,
+                 baseline: PurityBaseline | None = None) -> None:
         self._clock = clock
+        self._baseline = baseline or _ZERO_BASELINE
         self._last_ts: float | None = None
         self._interference_raw = 0.0
         self._interference = 0.0
 
+    def set_baseline(self, baseline: PurityBaseline) -> None:
+        """Adopt a new quiet-room reference and restart smoothing."""
+        self._baseline = baseline
+        self._last_ts = None
+        self._interference = 0.0
+
     def _capture_interference(self, snap: PresenceSnapshot) -> float:
-        """Pure function: a snapshot -> instantaneous interference 0..1."""
-        density_term = min(snap.density, DENSITY_SATURATE) / DENSITY_SATURATE
-        churn_term = min(snap.churn / 2.0, 1.0)  # 2 arrivals/sec saturates
+        """Pure function: a snapshot -> instantaneous interference 0..1.
+
+        Only the positive delta above the baseline contributes, so a room
+        resting at its quiet-state baseline reads as pristine.
+        """
+        b = self._baseline
+        density_term = min(max(0.0, snap.density - b.density)
+                           / DENSITY_DELTA_SATURATE, 1.0)
+        churn_term = min(max(0.0, snap.churn - b.churn)
+                         / CHURN_DELTA_SATURATE, 1.0)
+        proximity_term = min(max(0.0, snap.proximity - b.proximity)
+                             / PROXIMITY_DELTA_SATURATE, 1.0)
         return max(0.0, min(1.0, (
-            self.W_PROXIMITY * snap.proximity
+            self.W_PROXIMITY * proximity_term
             + self.W_DENSITY * density_term
             + self.W_CHURN * churn_term
         )))
@@ -87,8 +111,17 @@ class PurityCalculator:
         await bus.publish("purity", out)
 
     def reset(self) -> None:
+        """Clear smoothing while keeping the current baseline."""
         self._last_ts = None
         self._interference = 0.0
 
 
-__all__ = ["PurityCalculator", "PurityScore"]
+__all__ = [
+    "ATTACK_TAU",
+    "CHURN_DELTA_SATURATE",
+    "DENSITY_DELTA_SATURATE",
+    "PROXIMITY_DELTA_SATURATE",
+    "RELEASE_TAU",
+    "PurityCalculator",
+    "PurityScore",
+]

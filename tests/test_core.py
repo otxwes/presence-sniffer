@@ -385,3 +385,61 @@ def test_purity_release_slower_than_attack():
     assert r > a, "release tau must exceed attack tau"
     assert later > 0.4 * post_attack, f"recovery too fast: {post_attack} -> {later}"
 
+
+# --- Exhibition mode: baseline-relative purity ------------------------------
+
+
+def test_purity_baseline_room_reads_clean():
+    from presence.baseline import PurityBaseline
+    from presence.purity import PurityCalculator
+
+    baseline = PurityBaseline(density=35, churn=0.2, proximity=0.19,
+                              captured_at=0.0, sample_count=0)
+    calc = PurityCalculator(clock=lambda: 1000.0, baseline=baseline)
+    received = []
+    bus = EventBus()
+    bus.subscribe("purity", lambda p: received.append(p) or asyncio.sleep(0))
+    asyncio.run(calc.on_snapshot(
+        PresenceSnapshot(density=35, churn=0.2, proximity=0.19), bus))
+    assert received[-1].value == pytest.approx(1.0)
+    assert received[-1].interference == pytest.approx(0.0)
+
+
+def test_purity_delta_still_reacts_to_one_close_phone():
+    from presence.baseline import PurityBaseline
+    from presence.purity import PurityCalculator
+
+    class Clock:
+        def __init__(self):
+            self.t = 1000.0
+
+        def __call__(self):
+            return self.t
+
+    async def scenario():
+        clock = Clock()
+        bus = EventBus()
+        received = []
+        bus.subscribe("purity", lambda p: received.append(p) or asyncio.sleep(0))
+        calc = PurityCalculator(clock=clock, baseline=PurityBaseline(
+            density=35, churn=0.2, proximity=0.19,
+            captured_at=0.0, sample_count=0))
+        for _ in range(6):
+            clock.t += 0.5
+            await calc.on_snapshot(
+                PresenceSnapshot(density=36, churn=0.2, proximity=0.7), bus)
+        return received[-1]
+
+    assert asyncio.run(scenario()).interference > 0.4
+
+
+def test_purity_set_baseline_restarts_smoothing():
+    from presence.baseline import PurityBaseline
+    from presence.purity import PurityCalculator
+
+    calc = PurityCalculator(clock=lambda: 1000.0)
+    calc._interference = 0.8
+    calc.set_baseline(PurityBaseline(density=35, churn=0.2, proximity=0.19,
+                                     captured_at=0.0, sample_count=0))
+    assert calc._interference == 0.0
+
