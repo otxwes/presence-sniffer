@@ -12,6 +12,13 @@ import sys
 import time
 from typing import Optional
 
+from .baseline import (
+    DEFAULT_BASELINE_PATH,
+    PurityBaseline,
+    capture_baseline,
+    load_baseline,
+    save_baseline,
+)
 from .bus import EventBus
 from .events import PresenceEvent, PresenceSnapshot
 from .osc_bridge import OscBridge
@@ -202,6 +209,18 @@ async def main() -> None:
         default=DEFAULT_RSSI_FLOOR,
         help="ignore events weaker than this RSSI in dBm (-100 disables)",
     )
+    parser.add_argument(
+        "--baseline",
+        default=str(DEFAULT_BASELINE_PATH),
+        help="path to the quiet-room baseline JSON",
+    )
+    parser.add_argument(
+        "--capture-baseline",
+        type=float,
+        default=0.0,
+        metavar="SECONDS",
+        help="capture a new baseline with the room empty (0 disables)",
+    )
     args = parser.parse_args()
 
     logging_setup()
@@ -218,9 +237,6 @@ async def main() -> None:
     bus.subscribe("snapshot", scorer.on_snapshot)
     bus.subscribe("threat", osc.on_threat)
 
-    purity = PurityCalculator()
-    bus.subscribe("purity", osc.on_purity)
-
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
@@ -230,14 +246,6 @@ async def main() -> None:
           f"{args.osc_host}:{args.osc_port} (Ctrl-C to stop)", file=sys.stderr)
 
     tasks: list[asyncio.Task] = [asyncio.create_task(aggregator.snapshot_loop())]
-
-    async def _purity_loop() -> None:
-        """Purity feeds off the same snapshot cadence as the scorer."""
-        while True:
-            await asyncio.sleep(SNAPSHOT_INTERVAL)
-            await purity.on_snapshot(aggregator._latest, bus)
-
-    tasks.append(asyncio.create_task(_purity_loop()))
 
     if args.simulator:
         sim = DeviceSimulator(seed=None)
@@ -278,6 +286,45 @@ async def main() -> None:
                 + ", ".join(_sensor_label(s) for s in sensors),
                 file=sys.stderr,
             )
+
+    # Resolve the quiet-room reference after the snapshot stream is running so
+    # --simulator --capture-baseline has real samples to collect.
+    if args.capture_baseline > 0:
+        captured = await capture_baseline(bus, args.capture_baseline)
+        if captured.sample_count > 0:
+            save_baseline(captured, args.baseline)
+            baseline = captured
+            print(f"[baseline] captured {captured.sample_count} samples -> "
+                  f"{args.baseline}", file=sys.stderr)
+        else:
+            print("aggregator: baseline capture produced no samples; "
+                  "keeping the existing baseline", file=sys.stderr)
+            baseline = load_baseline(args.baseline)
+            if baseline is None:
+                print("aggregator: no baseline file; using zero baseline",
+                      file=sys.stderr)
+                baseline = PurityBaseline()
+    else:
+        baseline = load_baseline(args.baseline)
+        if baseline is None:
+            print("aggregator: no baseline file; using zero baseline",
+                  file=sys.stderr)
+            baseline = PurityBaseline()
+
+    print(f"[baseline] density={baseline.density} churn={baseline.churn} "
+          f"proximity={baseline.proximity} "
+          f"sample_count={baseline.sample_count}", file=sys.stderr)
+
+    purity = PurityCalculator(baseline=baseline)
+    bus.subscribe("purity", osc.on_purity)
+
+    async def _purity_loop() -> None:
+        """Purity feeds off the same snapshot cadence as the scorer."""
+        while True:
+            await asyncio.sleep(SNAPSHOT_INTERVAL)
+            await purity.on_snapshot(aggregator._latest, bus)
+
+    tasks.append(asyncio.create_task(_purity_loop()))
 
     await stop.wait()
     for t in tasks:

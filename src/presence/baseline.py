@@ -8,12 +8,14 @@ Nothing here is identity-aware: it stores three aggregate numbers only.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import statistics
 import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from .bus import EventBus
 from .events import PresenceSnapshot
 
 DEFAULT_BASELINE_PATH = Path("state/baseline.json")
@@ -77,6 +79,21 @@ class BaselineAccumulator:
         )
 
 
+async def capture_baseline(bus: EventBus, seconds: float) -> PurityBaseline:
+    """Collect ``snapshot`` events for ``seconds`` and reduce to a baseline."""
+    acc = BaselineAccumulator()
+
+    async def collect(snap: PresenceSnapshot) -> None:
+        acc.add(snap)
+
+    bus.subscribe("snapshot", collect)
+    try:
+        await asyncio.sleep(seconds)
+    finally:
+        bus.unsubscribe("snapshot", collect)
+    return acc.result()
+
+
 def save_baseline(baseline: PurityBaseline, path: str | Path) -> None:
     """Write the baseline as indented JSON, creating parent directories."""
     target = Path(path)
@@ -97,6 +114,7 @@ __all__ = [
     "DEFAULT_BASELINE_PATH",
     "BaselineAccumulator",
     "PurityBaseline",
+    "capture_baseline",
     "load_baseline",
     "save_baseline",
 ]

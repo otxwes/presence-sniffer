@@ -1,4 +1,5 @@
 """Unit tests for the purity baseline model and its JSON persistence."""
+import asyncio
 import json
 import time
 
@@ -8,9 +9,11 @@ from presence.baseline import (
     DEFAULT_BASELINE_PATH,
     BaselineAccumulator,
     PurityBaseline,
+    capture_baseline,
     load_baseline,
     save_baseline,
 )
+from presence.bus import EventBus
 from presence.events import PresenceSnapshot
 
 
@@ -112,3 +115,23 @@ def test_default_baseline_path_is_repo_relative():
     from pathlib import Path
 
     assert DEFAULT_BASELINE_PATH == Path("state/baseline.json")
+
+
+def test_capture_baseline_collects_snapshots():
+    async def scenario():
+        bus = EventBus()
+
+        async def pump():
+            for density in (30, 34, 40):
+                await bus.publish("snapshot", PresenceSnapshot(
+                    density=density, churn=0.2, proximity=0.19))
+                await asyncio.sleep(0.05)
+
+        task = asyncio.create_task(pump())
+        baseline = await capture_baseline(bus, seconds=0.12)
+        await task
+        return baseline
+
+    baseline = asyncio.run(scenario())
+    assert baseline.sample_count >= 1
+    assert baseline.density == pytest.approx(34, abs=6)

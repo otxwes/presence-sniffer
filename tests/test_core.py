@@ -50,6 +50,23 @@ def test_bus_publishes_to_subscribers():
     assert got == [ev]
 
 
+def test_bus_unsubscribe_stops_delivery():
+    bus = EventBus()
+    got = []
+
+    async def handler(value):
+        got.append(value)
+
+    async def scenario():
+        bus.subscribe("x", handler)
+        await bus.publish("x", 1)
+        bus.unsubscribe("x", handler)
+        await bus.publish("x", 2)
+
+    asyncio.run(scenario())
+    assert got == [1]
+
+
 def test_simulator_produces_plausible_events():
     sim = DeviceSimulator(seed=42)
 

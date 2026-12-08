@@ -22,6 +22,13 @@ class EventBus:
     def subscribe(self, channel: str, handler: Callable[[Any], Awaitable[None]]) -> None:
         self._subs[channel].append(handler)
 
+    def unsubscribe(self, channel: str, handler: Callable[[Any], Awaitable[None]]) -> None:
+        """Remove one matching handler; a missing handler is ignored."""
+        try:
+            self._subs[channel].remove(handler)
+        except (KeyError, ValueError):
+            pass
+
     async def publish(self, channel: str, payload: Any) -> None:
         for handler in list(self._subs.get(channel, ())):
             try:
