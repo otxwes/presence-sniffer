@@ -77,8 +77,9 @@ sensor layer is the piece.
   first test is a multi-hour run, not a fixed piece.
 - **Network:** no gallery router or gallery Wi-Fi dependency. The installation uses a
   private `192.168.50.0/24` LAN (Mac `.1`, Pi `.2`): a direct Mac↔Pi Ethernet link using a
-  USB-C Ethernet adapter (primary; the Pi and Mac sit together), or a dedicated travel
-  router with the Pi wired to its LAN and the Mac on its Wi-Fi (if they must be separated).
+  USB-C Ethernet adapter or USB-C-to-RJ45 cable (primary; the Pi and Mac sit together), or
+  a dedicated travel router with the Pi wired to its LAN and the Mac on its Wi-Fi (if they
+  must be separated).
   SSH, the visual, and OSC all use this link; the Pi's Wi-Fi is development-only.
 - **Sensors:** current stack is sufficient: board 1 WiFi probe requests (2.4 GHz), board 2
   BLE adverts (antenna attached), ALFA `wifi_aps`/`wifi_busy` (5 GHz environment), Nooelec

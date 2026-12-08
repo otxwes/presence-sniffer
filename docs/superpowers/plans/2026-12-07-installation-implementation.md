@@ -19,7 +19,7 @@ These are defaults, not new design decisions. Override any of them before execut
 - **Signage:** direct/plain, not poetic (copy in Task 12).
 - **Visual v1:** simple purity meter + anonymous aggregate dot field + environment bands; full constellation later.
 - **Control:** Choir only for the first run; Purity Room remains the fallback, not a simultaneous second room.
-- **Installation network:** a private `192.168.50.0/24` LAN (Mac `.1`, Pi `.2`); direct Ethernet via a USB-C adapter is the default (Pi and Mac sit together), and a dedicated travel router is the fallback if they must be separated. No gallery router or gallery Wi-Fi dependency.
+- **Installation network:** a private `192.168.50.0/24` LAN (Mac `.1`, Pi `.2`); direct Ethernet via a USB-C adapter or USB-C-to-RJ45 cable is the default (Pi and Mac sit together), and a dedicated travel router is the fallback if they must be separated. No gallery router or gallery Wi-Fi dependency.
 - **CDJ/mixer:** deferred; the derived-control OSC layer is the integration point for the later send/return version.
 
 ## Global Constraints
@@ -32,7 +32,7 @@ These are defaults, not new design decisions. Override any of them before execut
 - **Environment = character, presence = amount.** `purity`/`interference` gates the shadow level; `rf_warmth`/`wifi_aps`/`wifi_busy` color its timbre.
 - Purity envelope: fast attack 0.4 s, slow release 8 s. The code is the source of truth.
 - Room-scale presence: an RSSI floor excludes far-away devices; building APs/RF are background weather, not audience presence.
-- **No gallery router dependency.** The installation link is a private `192.168.50.0/24` LAN (Mac `.1`, Pi `.2`), via a direct Ethernet cable (default) or a dedicated travel router (if the Pi and Mac must be separated); SSH, visual, and OSC all use the private link. Use IPs, not `sniffer.local`, at the gallery. The Mac has no built-in Ethernet, so the direct link requires a USB-C Gigabit Ethernet adapter; the Mac's Wi-Fi stays free for internet.
+- **No gallery router dependency.** The installation link is a private `192.168.50.0/24` LAN (Mac `.1`, Pi `.2`), via a direct Ethernet cable (default) or a dedicated travel router (if the Pi and Mac must be separated); SSH, visual, and OSC all use the private link. Use IPs, not `sniffer.local`, at the gallery. The Mac has no built-in Ethernet, so the direct link requires a USB-C Gigabit Ethernet adapter or USB-C-to-RJ45 cable; the Mac's Wi-Fi stays free for internet.
 - The piece is ongoing/always-on; no fixed duration. The first test is a multi-hour run with 3–5 people observing inside it.
 - No floor simulator. Sensor failure falls back to the dry source plus a status cue.
 - Evaluation audio is a line-out/board recording only; no room microphone, no visitor speech.
@@ -780,7 +780,7 @@ git commit -m "feat: Max for Live choir sensor layer"
 
 **Interfaces:**
 - Private LAN `192.168.50.0/24`; Mac `192.168.50.1`, Pi `192.168.50.2`; `OSC_HOST=192.168.50.1`; visual `http://192.168.50.2:8080/`; SSH `otxwes@192.168.50.2`.
-- **Primary (gallery):** a direct Mac↔Pi Ethernet cable, with a USB-C Gigabit Ethernet adapter on the Mac. The Pi and Mac sit together. `scripts/choir-link.sh up` creates/activates a NetworkManager profile `choir-link` on `eth0` with `192.168.50.2/24`, `never-default`, IPv6 disabled, and autoconnect; the Mac's adapter service is set manually to `192.168.50.1/24` with no router. `down` restores the previous profile; `status` prints the address and pings the Mac. The Mac's Wi-Fi stays free for internet.
+- **Primary (gallery):** a direct Mac↔Pi Ethernet link, with a USB-C Gigabit Ethernet adapter or USB-C-to-RJ45 cable on the Mac. The Pi and Mac sit together; choose a cable length that fits the layout (3.3 ft is tight, 5–6.6 ft is safer). `scripts/choir-link.sh up` creates/activates a NetworkManager profile `choir-link` on `eth0` with `192.168.50.2/24`, `never-default`, IPv6 disabled, and autoconnect; the Mac's adapter service is set manually to `192.168.50.1/24` with no router. `down` restores the previous profile; `status` prints the address and pings the Mac. The Mac's Wi-Fi stays free for internet.
 - **Fallback (if the Pi and Mac must be separated):** a dedicated travel router on LAN `192.168.50.0/24` (router `.254`), DHCP on, static leases Mac `.1` / Pi `.2`, WAN unplugged. The Pi's existing DHCP Ethernet profile connects with no changes. The Mac joins the router's Wi-Fi (static lease by its Wi-Fi MAC); macOS will show "no internet" on that Wi-Fi, which is expected — authorize Ableton before the demo.
 - **Last resort (no purchase):** the Pi as a Wi-Fi AP (`hostapd` + `dnsmasq`), Mac on the Pi's SSID. Document it in `docs/NETWORK.md` with the RF caveats (2.4 GHz AP next to the XIAO WiFi antenna; baseline captures the AP as constant weather) but keep it out of the v1 acceptance path.
 - `deploy/presence.env.example` sets `OSC_HOST=192.168.50.1` and documents the serial by-id placeholders.
@@ -788,7 +788,7 @@ git commit -m "feat: Max for Live choir sensor layer"
 
 - [ ] **Step 1: Write the network doc**
 
-Record the USB-C Gigabit Ethernet adapter (model and price) in `HARDWARE.md`; it is the one new part this network mode needs. `docs/NETWORK.md` explains the topology, the direct-Ethernet mode (primary; requires that adapter on the Mac), the travel-router fallback, the Mac `networksetup -listallnetworkservices` / `sudo networksetup -setmanual "<Ethernet Service>" 192.168.50.1 255.255.255.0` commands, the Pi `choir-link` profile, and troubleshooting: no DHCP, wrong subnet, macOS firewall blocking UDP 9090/8080, the Pi's `wlan0` scanning as a self-signal, and verification with `ping`, `ssh`, `curl`, and `nc -u`. Include the **no-adapter case**: use the travel-router fallback (Pi wired, Mac on Wi-Fi; expect macOS to report "no internet"; authorize Ableton beforehand). Include a short Pi-as-AP appendix as the no-purchase last resort.
+Record the USB-C Gigabit Ethernet adapter or USB-C-to-RJ45 cable (model, length, and price) in `HARDWARE.md`; it is the one new part this network mode needs. `docs/NETWORK.md` explains the topology, the direct-Ethernet mode (primary; requires that adapter on the Mac), the travel-router fallback, the Mac `networksetup -listallnetworkservices` / `sudo networksetup -setmanual "<Ethernet Service>" 192.168.50.1 255.255.255.0` commands, the Pi `choir-link` profile, and troubleshooting: no DHCP, wrong subnet, macOS firewall blocking UDP 9090/8080, the Pi's `wlan0` scanning as a self-signal, and verification with `ping`, `ssh`, `curl`, and `nc -u`. Include the **no-adapter case**: use the travel-router fallback (Pi wired, Mac on Wi-Fi; expect macOS to report "no internet"; authorize Ableton beforehand). Include a short Pi-as-AP appendix as the no-purchase last resort.
 
 - [ ] **Step 2: Write the Pi link helper**
 
@@ -893,7 +893,7 @@ git commit -m "ops: systemd target, ALFA watchdog, preflight for the Pi"
 
 - [ ] **Step 1: Write the runbook**
 
-Include the private-LAN setup from `docs/NETWORK.md` (direct Ethernet via a USB-C adapter primary, Pi and Mac together; travel router fallback; SSH `otxwes@192.168.50.2`, visual `http://192.168.50.2:8080/`), the exact commands from Tasks 4, 10, 11, and 13, the baseline procedure (stop the feed, run the aggregator once with `--capture-baseline 20` while the room is empty, confirm the JSON, restart the feed), and the observation protocol: 3–5 people, note entry/exit and device-off/on times, ask the spec's questions, record line-out only, keep an incident log, collect `logs/session-*.jsonl`.
+Include the private-LAN setup from `docs/NETWORK.md` (direct Ethernet via a USB-C adapter or cable primary, Pi and Mac together; travel router fallback; SSH `otxwes@192.168.50.2`, visual `http://192.168.50.2:8080/`), the exact commands from Tasks 4, 10, 11, and 13, the baseline procedure (stop the feed, run the aggregator once with `--capture-baseline 20` while the room is empty, confirm the JSON, restart the feed), and the observation protocol: 3–5 people, note entry/exit and device-off/on times, ask the spec's questions, record line-out only, keep an incident log, collect `logs/session-*.jsonl`.
 
 - [ ] **Step 2: Write the signage**
 
