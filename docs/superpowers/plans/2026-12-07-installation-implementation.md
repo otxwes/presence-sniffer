@@ -776,7 +776,7 @@ git commit -m "feat: Max for Live choir sensor layer"
 - Create: `docs/NETWORK.md`
 - Create: `scripts/choir-link.sh`
 - Create: `deploy/presence.env.example`
-- Modify: `BENCH.md`
+- Modify: `HARDWARE.md`, `BENCH.md`
 
 **Interfaces:**
 - Private LAN `192.168.50.0/24`; Mac `192.168.50.1`, Pi `192.168.50.2`; `OSC_HOST=192.168.50.1`; visual `http://192.168.50.2:8080/`; SSH `otxwes@192.168.50.2`.
@@ -788,7 +788,7 @@ git commit -m "feat: Max for Live choir sensor layer"
 
 - [ ] **Step 1: Write the network doc**
 
-`docs/NETWORK.md` explains the topology, the direct-Ethernet mode (primary; requires a USB-C Ethernet adapter on the Mac), the travel-router fallback, the Mac `networksetup -listallnetworkservices` / `sudo networksetup -setmanual "<Ethernet Service>" 192.168.50.1 255.255.255.0` commands, the Pi `choir-link` profile, and troubleshooting: no DHCP, wrong subnet, macOS firewall blocking UDP 9090/8080, the Pi's `wlan0` scanning as a self-signal, and verification with `ping`, `ssh`, `curl`, and `nc -u`. Include the **no-adapter case**: use the travel-router fallback (Pi wired, Mac on Wi-Fi; expect macOS to report "no internet"; authorize Ableton beforehand). Include a short Pi-as-AP appendix as the no-purchase last resort.
+Record the USB-C Gigabit Ethernet adapter (model and price) in `HARDWARE.md`; it is the one new part this network mode needs. `docs/NETWORK.md` explains the topology, the direct-Ethernet mode (primary; requires that adapter on the Mac), the travel-router fallback, the Mac `networksetup -listallnetworkservices` / `sudo networksetup -setmanual "<Ethernet Service>" 192.168.50.1 255.255.255.0` commands, the Pi `choir-link` profile, and troubleshooting: no DHCP, wrong subnet, macOS firewall blocking UDP 9090/8080, the Pi's `wlan0` scanning as a self-signal, and verification with `ping`, `ssh`, `curl`, and `nc -u`. Include the **no-adapter case**: use the travel-router fallback (Pi wired, Mac on Wi-Fi; expect macOS to report "no internet"; authorize Ableton beforehand). Include a short Pi-as-AP appendix as the no-purchase last resort.
 
 - [ ] **Step 2: Write the Pi link helper**
 
@@ -815,7 +815,7 @@ Configure the router's LAN to `192.168.50.0/24` (router `.254`), DHCP on, static
 - [ ] **Step 5: Commit**
 
 ```bash
-git add docs/NETWORK.md scripts/choir-link.sh deploy/presence.env.example BENCH.md
+git add docs/NETWORK.md scripts/choir-link.sh deploy/presence.env.example HARDWARE.md BENCH.md
 git commit -m "ops: direct Mac-Pi Ethernet primary, travel-router fallback"
 ```
 
