@@ -515,6 +515,7 @@ git commit -m "feat: testable sensor-to-sound mapping"
 
 **Files:**
 - Modify: `src/presence/osc_bridge.py`
+- Modify: `src/presence/aggregator.py`
 - Modify: `maxforlive/presence_osc.maxpat`
 - Modify: `maxforlive/README.md`
 - Create: `src/presence/osc_test.py`
@@ -522,9 +523,10 @@ git commit -m "feat: testable sensor-to-sound mapping"
 - Test: `tests/test_environment.py`, `tests/test_osc_test.py`
 
 **Interfaces:**
-- Consumes: `SoundState` from Task 5.
+- Consumes: `SoundState` and `SoundMapper` from Task 5; the resolved baseline and `PurityCalculator` from Task 4.
 - Produces:
   - `OscBridge.on_sound(state) -> None` sending `/voice_count` (int), `/voice_brightness`, `/articulation`, `/shadow`, `/texture`, `/color`, `/dry_wet` (floats).
+  - Aggregator wiring: after baseline resolution, construct `SoundMapper(bus, baseline=baseline)`, subscribe `"snapshot"` → `mapper.on_snapshot`, `"purity"` → `mapper.on_purity`, and `"sound"` → `osc.on_sound`.
   - `osc_test.SCENARIOS` and `build_scenario(name: str) -> list[tuple[str, float | int]]`.
   - `scripts/send_test_osc.py --host H --port P --scenario NAME --delay SECONDS`; `NAME` is `clean`, `arrive`, `shadow`, `deactivate`, or `all` (sends the four in order with pauses).
   - `presence_osc.maxpat` routes all 16 addresses: the existing seven, `/purity`, `/interference`, and the seven sound addresses.
@@ -570,6 +572,8 @@ Expected: FAIL with missing `on_sound` / `osc_test`.
 
 Add `on_sound` to `OscBridge`, clamped with the existing `_f`. Define four scenarios: `clean` (all zero), `arrive` (voice 3, brightness .5, shadow .25, texture .3, color .4, dry_wet .25), `shadow` (voice 8, brightness .9, shadow .9, texture .85, color -.6, dry_wet .9), `deactivate` (all zero). `build_scenario` returns the list in a fixed order. The script loops the pairs with `time.sleep(delay)` and prints each send.
 
+In `aggregator.main`, after the baseline is resolved and `PurityCalculator` is constructed, construct `SoundMapper(bus, baseline=baseline)`, subscribe `"snapshot"` to `mapper.on_snapshot`, `"purity"` to `mapper.on_purity`, and `"sound"` to `osc.on_sound`. Do not subscribe `"sound"` twice.
+
 In `presence_osc.maxpat`, extend the existing `OSC-route` text to the full address list and add a `prepend` + `number` display for each new value so the patch is visibly receiving. Keep the patch loadable in Max 8 (no new externals).
 
 - [ ] **Step 4: Run the tests and verify the patch text**
@@ -580,12 +584,12 @@ Expected: PASS.
 Run: `grep -o "/voice_count\|/dry_wet\|/purity" maxforlive/presence_osc.maxpat | sort -u`
 Expected: all three addresses appear.
 
-Manual check: open `maxforlive/presence_osc.maxpat` in Max, run `python scripts/send_test_osc.py --scenario arrive`, and confirm the number boxes move.
+Manual check: open `maxforlive/presence_osc.maxpat` in Max, run `python scripts/send_test_osc.py --scenario arrive`, and confirm the number boxes move. Then run `python -m presence.aggregator --simulator` against the same OSC port and confirm the live `/voice_count`/`/shadow`/`/dry_wet` values reach the patch (this proves the aggregator wiring, not just the sender).
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/presence/osc_bridge.py src/presence/osc_test.py scripts/send_test_osc.py maxforlive/presence_osc.maxpat maxforlive/README.md tests/test_environment.py tests/test_osc_test.py
+git add src/presence/osc_bridge.py src/presence/aggregator.py src/presence/osc_test.py scripts/send_test_osc.py maxforlive/presence_osc.maxpat maxforlive/README.md tests/test_environment.py tests/test_osc_test.py
 git commit -m "feat: derived sound OSC routes and test sender"
 ```
 
