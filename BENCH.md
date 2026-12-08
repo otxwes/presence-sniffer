@@ -482,6 +482,24 @@ Bring the pipeline's sensor input layer (`sensors/`) online against the real
 boards and the event bus feed. First closing of the hardware loop before any
 enclosure work.
 
+## Installation network — private Mac↔Pi link (Task 10)
+
+- Address plan: Mac `192.168.50.1`, Pi `192.168.50.2`; OSC
+  `192.168.50.1:9090`; visual `http://192.168.50.2:8080/`; SSH
+  `otxwes@192.168.50.2`.
+- `scripts/choir-link.sh` creates/activates the `choir-link` NetworkManager
+  profile (`eth0`, `192.168.50.2/24`, never-default, IPv6 disabled,
+  autoconnect) and `down` restores the DHCP profile. `bash -n` passes locally;
+  the bench-side status/activation check is deferred until the bench is back
+  and the adapter/cable is on hand.
+- Direct-link hardware: USB-C Gigabit Ethernet cable/adapter
+  (`HARDWARE.md` row 7). The Mac↔Pi activation test is pending the
+  adapter/cable; activating it now would drop the bench's router link. The
+  travel-router fallback and the Pi-as-AP last resort are documented in
+  `docs/NETWORK.md`.
+- The bench's current `eth0` remains on the router DHCP profile; the
+  `choir-link` profile is not activated yet.
+
 ## Enclosure — only after Stage 5 passes
 
 - Caliper the actual parts (especially hub and brick dimensions, and the
