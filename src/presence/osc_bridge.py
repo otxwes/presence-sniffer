@@ -13,12 +13,23 @@ Max for Live patch (maxforlive/) receives on port 9090 with this layout:
   /surveillance_cooldown <float> 0..1 remaining cooldown hold
   /purity       <float>   1.0 pristine (clean RF) .. 0.0 saturated (exhibition lane)
   /interference <float>   1.0 - purity, the flip side for viz/mapping
+
+Derived sound control lane (sound.py):
+
+  /voice_count  <int>     voices the room is asking for (0..8)
+  /voice_brightness <float> 0..1 brightness / filter opening
+  /articulation <float>   0..1 pulse when the crowd is churning
+  /shadow       <float>   0..1 how much of the room is masked
+  /texture      <float>   0..1 RF weather / Wi-Fi activity texture
+  /color        <float>   -1..1 stereo color (wifi .. ble)
+  /dry_wet      <float>   0..1 how wet / masked the instrument sits
 """
 from __future__ import annotations
 
 from pythonosc.udp_client import SimpleUDPClient
 
 from .events import PresenceSnapshot
+from .sound import SoundState
 from .threat import ThreatSnapshot
 
 
@@ -59,3 +70,17 @@ class OscBridge:
         earn back clean audio by keeping devices away."""
         self._client.send_message("/purity", self._f(purity.value))
         self._client.send_message("/interference", self._f(1.0 - purity.value))
+
+    async def on_sound(self, state: SoundState) -> None:
+        """Derived control lane: presence facts -> instrument parameters.
+
+        These are control values, never audio: the bridge only names what the
+        room is doing and leaves every sound-design choice to the patch.
+        """
+        self._client.send_message("/voice_count", int(state.voice_count))
+        self._client.send_message("/voice_brightness", self._f(state.brightness))
+        self._client.send_message("/articulation", self._f(state.articulation))
+        self._client.send_message("/shadow", self._f(state.shadow))
+        self._client.send_message("/texture", self._f(state.texture))
+        self._client.send_message("/color", self._f(state.color, -1.0, 1.0))
+        self._client.send_message("/dry_wet", self._f(state.dry_wet))

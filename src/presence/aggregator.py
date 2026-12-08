@@ -27,6 +27,7 @@ from .threat import SurveillanceScorer
 from .purity import PurityCalculator
 from .sensors.rf_sensor import RfReading
 from .sensors.wifi_env import WifiEnvironment
+from .sound import SoundMapper
 
 SNAPSHOT_INTERVAL = 0.5  # seconds; feeds audio/viz at 2 Hz
 DEFAULT_RSSI_FLOOR = -80.0  # dBm; farther devices are room-scale noise
@@ -317,6 +318,13 @@ async def main() -> None:
 
     purity = PurityCalculator(baseline=baseline)
     bus.subscribe("purity", osc.on_purity)
+
+    # Derived control lane: snapshots set the amount, purity sets the character;
+    # on_purity publishes the single ``sound`` state per purity tick.
+    sound = SoundMapper(bus, baseline=baseline)
+    bus.subscribe("snapshot", sound.on_snapshot)
+    bus.subscribe("purity", sound.on_purity)
+    bus.subscribe("sound", osc.on_sound)
 
     async def _purity_loop() -> None:
         """Purity feeds off the same snapshot cadence as the scorer."""

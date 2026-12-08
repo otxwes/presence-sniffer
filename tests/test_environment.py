@@ -3,16 +3,20 @@ import asyncio
 import json
 import time
 
+import pytest
+
 from presence.aggregator import Aggregator, build_environment_sensors
 from presence.bus import EventBus
 from presence.events import PresenceSnapshot
 from presence.osc_bridge import OscBridge
+from presence.purity import PurityScore
 from presence.sensors.rf_sensor import RfReading, RfWarmthSensor, parse_power_csv
 from presence.sensors.wifi_env import (
     UdpWifiEnvSensor,
     WifiEnvironment,
     parse_env_line,
 )
+from presence.sound import SoundState
 
 
 def test_snapshot_has_environment_fields():
@@ -129,3 +133,25 @@ def test_osc_bridge_sends_environment_addresses():
     assert ("/wifi_aps", 18) in fake.sent
     assert ("/wifi_busy", 27.4) in fake.sent
     assert ("/rf_warmth", 0.42) in fake.sent
+
+
+def test_osc_bridge_sends_purity_and_sound():
+    class FakeClient:
+        def __init__(self):
+            self.sent = []
+
+        def send_message(self, address, value):
+            self.sent.append((address, value))
+
+    osc = OscBridge()
+    osc._client = FakeClient()
+    asyncio.run(osc.on_purity(PurityScore(value=0.7, interference=0.3)))
+    asyncio.run(osc.on_sound(SoundState(
+        ts=1.0, voice_count=3, brightness=0.5, articulation=1.0,
+        shadow=0.3, texture=0.6, color=-0.2, dry_wet=0.3)))
+    sent = dict(osc._client.sent)
+    assert sent["/purity"] == pytest.approx(0.7)
+    assert sent["/interference"] == pytest.approx(0.3)
+    assert sent["/voice_count"] == 3
+    assert sent["/texture"] == pytest.approx(0.6)
+    assert sent["/dry_wet"] == pytest.approx(0.3)
