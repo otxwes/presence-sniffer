@@ -25,11 +25,11 @@ _FIELDS = ("density", "churn", "proximity", "captured_at", "sample_count")
 class PurityBaseline:
     """Quiet-room reference values, plus when and from how many samples."""
 
-    density: float
-    churn: float
-    proximity: float
-    captured_at: float
-    sample_count: int
+    density: float = 0.0
+    churn: float = 0.0
+    proximity: float = 0.0
+    captured_at: float = 0.0
+    sample_count: int = 0
 
     def to_dict(self) -> dict:
         return {name: getattr(self, name) for name in _FIELDS}

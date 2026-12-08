@@ -393,8 +393,7 @@ def test_purity_baseline_room_reads_clean():
     from presence.baseline import PurityBaseline
     from presence.purity import PurityCalculator
 
-    baseline = PurityBaseline(density=35, churn=0.2, proximity=0.19,
-                              captured_at=0.0, sample_count=0)
+    baseline = PurityBaseline(density=35, churn=0.2, proximity=0.19)
     calc = PurityCalculator(clock=lambda: 1000.0, baseline=baseline)
     received = []
     bus = EventBus()
@@ -422,8 +421,7 @@ def test_purity_delta_still_reacts_to_one_close_phone():
         received = []
         bus.subscribe("purity", lambda p: received.append(p) or asyncio.sleep(0))
         calc = PurityCalculator(clock=clock, baseline=PurityBaseline(
-            density=35, churn=0.2, proximity=0.19,
-            captured_at=0.0, sample_count=0))
+            density=35, churn=0.2, proximity=0.19))
         for _ in range(6):
             clock.t += 0.5
             await calc.on_snapshot(
@@ -439,7 +437,6 @@ def test_purity_set_baseline_restarts_smoothing():
 
     calc = PurityCalculator(clock=lambda: 1000.0)
     calc._interference = 0.8
-    calc.set_baseline(PurityBaseline(density=35, churn=0.2, proximity=0.19,
-                                     captured_at=0.0, sample_count=0))
+    calc.set_baseline(PurityBaseline(density=35, churn=0.2, proximity=0.19))
     assert calc._interference == 0.0
 

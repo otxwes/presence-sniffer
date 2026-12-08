@@ -14,6 +14,12 @@ from presence.baseline import (
 from presence.events import PresenceSnapshot
 
 
+def test_purity_baseline_fields_default_to_zero():
+    b = PurityBaseline()
+    assert (b.density, b.churn, b.proximity, b.captured_at, b.sample_count) == (
+        0.0, 0.0, 0.0, 0.0, 0)
+
+
 def test_baseline_accumulator_uses_median():
     acc = BaselineAccumulator()
     for density, churn, proximity in [(30, 0.1, 0.2), (34, 0.2, 0.3), (40, 0.3, 0.4)]:

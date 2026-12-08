@@ -30,9 +30,6 @@ PROXIMITY_DELTA_SATURATE = 0.5  # proximity above baseline at which term hits 1.
 ATTACK_TAU = 0.4
 RELEASE_TAU = 8.0
 
-_ZERO_BASELINE = PurityBaseline(density=0.0, churn=0.0, proximity=0.0,
-                                captured_at=0.0, sample_count=0)
-
 
 @dataclass(slots=True)
 class PurityScore:
@@ -59,7 +56,7 @@ class PurityCalculator:
     def __init__(self, clock=time.time,
                  baseline: PurityBaseline | None = None) -> None:
         self._clock = clock
-        self._baseline = baseline or _ZERO_BASELINE
+        self._baseline = baseline or PurityBaseline()
         self._last_ts: float | None = None
         self._interference_raw = 0.0
         self._interference = 0.0
