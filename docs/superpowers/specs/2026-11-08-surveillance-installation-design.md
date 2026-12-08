@@ -1,7 +1,7 @@
 # The Choir — a surveillance intervention installation
 
 **Date:** 2026-11-08
-**Status:** design draft for review; not approved for build
+**Status:** approved for build (2026-12-07); implementation plan: `docs/superpowers/plans/2026-12-07-installation-implementation.md`
 **Project:** presence-sniffer
 **First context:** gallery / installation, ongoing (always-on) run
 **Approach chosen:** The Choir (first ongoing run). The Purity Room is the control/fallback; The Mirror is a later gallery-scale evolution.
