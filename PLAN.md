@@ -89,7 +89,7 @@ recorded decisions, and physical build topology.
 
 ## Progress state (durable memory — update at each session end)
 
-**As of 2026-10-24** — **BENCH.md is the live bring-up source of truth**;
+**As of 2026-12-07** — **BENCH.md is the live bring-up source of truth**;
 its stage headers carry the ✅/⏳ status.
 
 - **Hardware: 1 OPEN ORDER.** Original cart purchased 2026-09-19 (≈ $320 +
@@ -98,6 +98,10 @@ its stage headers carry the ✅/⏳ status.
   shipping, nooelec.com) as the replacement sensor + bench control. ASINs +
   decision history live in HARDWARE.md; do not re-order the original cart.
 - **Bench progress:**
+  - **2026-12-07 network/ops:** Pi on WiFi `xenonia` 2.4 GHz `192.168.1.204`
+    (Ethernet `.203` when plugged in); old `Verizon_HBV973` profile retained
+    but autoconnect disabled (backup `/root/wifi-backup/`); aggregator +
+    ALFA env capture auto-start units installed and reboot-tested; feed live.
   - Stage 0 (unbox/inspect): ✅
   - Stage 1 (Pi 5 headless, `sniffer.local`, user `otxwes`): ✅ closed 2026-10-04
     (Imager lessons recorded in BENCH.md).

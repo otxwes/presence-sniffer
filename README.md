@@ -13,14 +13,23 @@ and cannot identify specific people or device owners.
 source .venv/bin/activate
 python -m presence.aggregator --simulator          # runs sim + OSC bridge (Ctrl-C to stop)
 python -m presence.aggregator --simulator --print  # also prints events to console
-# real boards on the Pi (concurrently): serial-wifi = board 1, serial-ble = board 2
-python -m presence.aggregator --serial-wifi /dev/ttyACM0 \
+# real boards on the Pi (concurrently): board 1 WiFi = B8:…:D8, board 2 BLE = 44:…:68
+python -m presence.aggregator \
+  --serial-wifi "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_B8:1F:3F:D9:28:D8-if00" \
   --serial-ble "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_44:B1:76:B0:55:68-if00" \
-  --osc-host 192.168.1.193 --osc-port 9090 --print
+  --wifi-env-port 9998 --rf-warmth \
+  --osc-host 192.168.1.156 --osc-port 9090 --print
 ```
 
-OSC output goes to `127.0.0.1:9090`. Open `maxforlive/presence_osc.maxpat` in Max
-(or drop the `.amxd` equivalent into Live) to receive it.
+Current bench network (2026-12-07): Pi `sniffer.local` / `192.168.1.204` on
+`xenonia` 2.4 GHz; Mac OSC host `192.168.1.156`. On the Pi the aggregator and
+ALFA capture run as `presence-aggregator.service` / `presence-wifi-env.service`;
+see [BENCH.md](BENCH.md#wifi-profiles--bench-network-2026-12-07) for the old
+network and switch-back steps.
+
+OSC defaults to `127.0.0.1:9090`; the bench command above sends to the Mac at
+`192.168.1.156:9090`. Open `maxforlive/presence_osc.maxpat` in Max (or drop the
+`.amxd` equivalent into Live) to receive it.
 
 ## Layout
 

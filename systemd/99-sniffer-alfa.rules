@@ -1,0 +1,2 @@
+# Restart the ALFA monitor-mode oneshot when the USB adapter is (re)plugged.
+ACTION=="add", SUBSYSTEM=="net", KERNEL=="wlan1", RUN+="/usr/bin/systemctl --no-block restart sniffer-monitor.service presence-wifi-env.service"

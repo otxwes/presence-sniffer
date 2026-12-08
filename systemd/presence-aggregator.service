@@ -1,0 +1,24 @@
+[Unit]
+Description=presence-sniffer aggregator (ESP32 WiFi/BLE + ALFA env + Nooelec rf_warmth)
+After=network-online.target presence-wifi-env.service
+Wants=network-online.target presence-wifi-env.service
+# Serial devices and the SDR are hotplug-friendly; the sensors retry.
+
+[Service]
+Type=simple
+User=otxwes
+SupplementaryGroups=plugdev
+WorkingDirectory=/home/otxwes/presence-bench
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/otxwes/.venvs/presence/bin/python -m presence.aggregator \
+  --serial-wifi /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_B8:1F:3F:D9:28:D8-if00 \
+  --serial-ble /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_44:B1:76:B0:55:68-if00 \
+  --wifi-env-port 9998 --rf-warmth \
+  --osc-host 192.168.1.156 --osc-port 9090 --print
+Restart=always
+RestartSec=5
+TimeoutStopSec=15
+SyslogIdentifier=presence-aggregator
+
+[Install]
+WantedBy=multi-user.target

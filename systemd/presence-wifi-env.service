@@ -1,0 +1,20 @@
+[Unit]
+Description=presence-sniffer ALFA WiFi-environment capture (root)
+After=sniffer-monitor.service
+Wants=sniffer-monitor.service
+# 99-sniffer-alfa.rules restarts sniffer-monitor and this service on ALFA replug.
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/home/otxwes/presence-bench
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/otxwes/.venvs/presence/bin/python -m presence.sensors.wifi_env \
+  --iface wlan1 --udp-port 9998 --exclude 88:a2:9e:6a:5a:94
+Restart=always
+RestartSec=5
+TimeoutStopSec=10
+SyslogIdentifier=presence-wifi-env
+
+[Install]
+WantedBy=multi-user.target

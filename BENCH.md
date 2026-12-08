@@ -47,6 +47,60 @@ Peripherals: CanaKit 5A PD PSU + microSD only. This isolates PSU/SD failures.
   added `systemd.mask=systemd-rfkill.socket systemd.mask=systemd-rfkill.service`
   (recovery edit after an accidental `rfkill block wifi`; kept).
 
+## WiFi profiles / bench network (2026-12-07)
+
+**Current (2026-12-07):** `xenonia` (2.4 GHz, ch6) — NetworkManager keyfile
+`/etc/NetworkManager/system-connections/xenonia.nmconnection` (root-only `600`),
+autoconnect on, priority 10, route metric 50, powersave off. DHCP address
+`192.168.1.204` (may change; use `sniffer.local`). The Pi 5 WiFi is 2.4/5 GHz
+only — it cannot join the Mac's 6 GHz SSID.
+
+**Previous:** `Verizon_HBV973` — netplan profile
+`netplan-wlan0-Verizon_HBV973`, UUID `13b3fd9d-e2d6-3cbc-9efa-f283a810761c`,
+autoconnect **off** (retained, not deleted). Credential remains in
+`/etc/netplan/90-NM-13b3fd9d-e2d6-3cbc-9efa-f283a810761c.yaml` (root-only).
+A dated copy of both profiles is in `/root/wifi-backup/` on the Pi.
+
+Switch back to `Verizon_HBV973`:
+
+```bash
+sudo nmcli connection modify xenonia connection.autoconnect no
+sudo nmcli connection modify netplan-wlan0-Verizon_HBV973 connection.autoconnect yes
+sudo nmcli connection up netplan-wlan0-Verizon_HBV973
+```
+
+Switch to `xenonia` again:
+
+```bash
+sudo nmcli connection modify netplan-wlan0-Verizon_HBV973 connection.autoconnect no
+sudo nmcli connection modify xenonia connection.autoconnect yes
+sudo nmcli connection up xenonia
+```
+
+The old profile's password was not changed or exposed; only autoconnect was
+toggled. The new profile's credential is stored in the root-only keyfile.
+
+**OSC host:** the Mac was `192.168.1.156` on 2026-12-07; the old
+`192.168.1.193` in the README was the LG TV on this network. Use the Mac's
+current IP or `MacBook-Air-2.local` in `--osc-host`.
+
+**Auto-start:** `presence-aggregator.service` (user `otxwes`) and
+`presence-wifi-env.service` (root, depends on `sniffer-monitor.service`) are
+installed and enabled; the udev rule `99-sniffer-alfa.rules` restarts
+`sniffer-monitor` and `presence-wifi-env` when the ALFA is replugged.
+Install/refresh on the Pi with
+`sudo ./scripts/install-systemd.sh`. Logs:
+`journalctl -u presence-aggregator -f` and
+`journalctl -u presence-wifi-env -f`. The manual `/tmp/feed.log` launch is no
+longer required; stop the services first
+(`sudo systemctl stop presence-aggregator presence-wifi-env`) before a manual
+run. If you restart `sniffer-monitor` by hand, also restart
+`presence-wifi-env` so the capture reopens `wlan1`.
+
+Reboot-tested **2026-12-07 20:36**: WiFi autoconnect, `sniffer-monitor`,
+`presence-wifi-env`, and `presence-aggregator` all returned; the feed resumed
+(`density=29`, `aps=8`, `warmth=0.47`).
+
 ## Stage 2 — Radio validation, one device at a time (~30 min) — ALFA leg ✅ 2026-10-04
 
 **Bench posture revision (2026-10-04):** the original blanket
