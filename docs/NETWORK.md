@@ -22,6 +22,25 @@ Mac, and a normal Ethernet cable (or the cable's RJ45 end) to the Pi. The Pi
 and Mac must be close enough for the cable; 3.3 ft is tight, 5–6.6 ft is
 safer.
 
+### One-time bootstrap (before the first direct boot)
+
+The Pi needs the `choir-link` profile created **once** while it is reachable.
+Any one of these works:
+
+- **Wi-Fi, if configured:** power the Pi, SSH to it, and run
+  `scripts/choir-link.sh up`. No router cable is needed.
+- **Router Ethernet for one boot:** connect the Pi to the router, SSH, run the
+  helper, then unplug. The profile autoconnects on the direct link afterward.
+- **Mac Internet Sharing (no router):** connect the Pi to the Mac's USB-C
+  Ethernet adapter, share the Mac's Wi-Fi to that adapter (System Settings →
+  General → Sharing → Internet Sharing). The Pi's normal DHCP profile gets a
+  lease; SSH to that address and run the helper. Then turn sharing off and set
+  the Mac's adapter to `192.168.50.1/24`.
+- **Console:** HDMI + keyboard on the Pi, run the helper locally.
+
+After the profile exists, the Pi boots directly connected to the Mac with no
+router. `autoconnect` is enabled and `never-default` keeps the link local.
+
 ### Mac
 
 1. Plug in the adapter/cable. Find the service name:
