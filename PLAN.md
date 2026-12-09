@@ -74,6 +74,9 @@ through cables → full-hub integration → pipeline smoke test → enclosure la
 - **Phase 4 — visualizer:** dark-mode radar + density timeline, glyph per device class.
 - **Phase 5 — portable rig:** Pi hotspot + battery + small display; optional Pure Data
   fallback synth on Pi.
+- **Phase 6 — The Choir installation:** ongoing gallery intervention. Code phase
+  complete (baseline/delta, RSSI gate, sound mapping, OSC, visual, logging);
+  network/systemd/runbook in progress; Max audio layer and the multi-hour run next.
 
 ## Key risks / notes
 
@@ -180,4 +183,13 @@ its stage headers carry the ✅/⏳ status.
   for v1; Kismet excluded; HackRF/Ubertooth/AX210 deferred; SDR replacement =
   Nooelec SMArt v5 Bundle (2026-10-24) after both Blog V3 units were DOA;
   V4L rejected (needs Blog driver fork, dongle-only).
+
+### The Choir installation (2026-12-08)
+
+- Code phase (Tasks 1–8) complete: 96 tests; baseline-relative purity, RSSI
+  gate, sound mapping, 16-address OSC, visual meter, JSONL logging.
+- Network docs/helper and systemd/preflight units committed; bench deployment
+  and recovery tests pending (bench unreachable 2026-12-08).
+- Runbook/signage/line-out recording committed; Max audio layer and the
+  multi-hour 3–5 person run next.
 
