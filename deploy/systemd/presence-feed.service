@@ -1,0 +1,33 @@
+[Unit]
+Description=presence-sniffer aggregator (Choir installation feed)
+Wants=network-online.target
+After=network-online.target
+PartOf=presence.target
+
+[Service]
+Type=simple
+User=otxwes
+Group=otxwes
+WorkingDirectory=/home/otxwes/presence-bench
+EnvironmentFile=/etc/presence.env
+Environment=PYTHONUNBUFFERED=1
+# Wait for both XIAO boards to enumerate after a reboot, then start.
+ExecStartPre=/bin/sh -c 'for i in $(seq 1 30); do [ -e "${WIFI_PORT}" ] && [ -e "${BLE_PORT}" ] && exit 0; sleep 1; done; echo "serial sensors did not appear" >&2; exit 1'
+ExecStart=/home/otxwes/.venvs/presence/bin/python -m presence.aggregator \
+    --serial-wifi ${WIFI_PORT} \
+    --serial-ble ${BLE_PORT} \
+    --wifi-env-port 9998 \
+    --rf-warmth \
+    --osc-host ${OSC_HOST} \
+    --osc-port 9090 \
+    --rssi-floor ${RSSI_FLOOR} \
+    --baseline state/baseline.json \
+    --visual-port 8080 \
+    --log-dir logs \
+    --print
+Restart=always
+RestartSec=2
+TimeoutStopSec=10
+
+[Install]
+WantedBy=presence.target

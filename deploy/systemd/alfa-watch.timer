@@ -1,0 +1,11 @@
+[Unit]
+Description=Check ALFA monitor mode every 10 seconds
+
+[Timer]
+OnBootSec=20s
+OnUnitActiveSec=10s
+Unit=alfa-watch.service
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

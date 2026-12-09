@@ -1,0 +1,7 @@
+[Unit]
+Description=Choir installation feed (aggregator + ALFA environment)
+Wants=presence-feed.service presence-wifi-env.service
+After=presence-feed.service presence-wifi-env.service
+
+[Install]
+WantedBy=multi-user.target

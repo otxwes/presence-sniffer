@@ -500,6 +500,20 @@ enclosure work.
 - The bench's current `eth0` remains on the router DHCP profile; the
   `choir-link` profile is not activated yet.
 
+## Installation reliability — systemd and preflight (Task 11)
+
+- Added `deploy/systemd/` (feed, root ALFA environment, target, ALFA watchdog
+  service/timer), `deploy/bin/alfa-watch.sh`, `deploy/install.sh`, and
+  `scripts/preflight.sh`.
+- Local checks: `bash -n` passes for all three scripts; `deploy/install.sh
+  --dry-run` prints the expected unit/env installs.
+- Bench deployment and recovery tests are pending: on 2026-12-08 the bench was
+  unreachable (`sniffer.local` unresolved; a LAN sweep of `192.168.1.0/24`
+  found no Raspberry Pi OUI; the Mac's direct-link `en3`/`en4` were inactive).
+  When the bench is back: `systemd-analyze verify`, `sudo ./deploy/install.sh`,
+  fill `/etc/presence.env`, `sudo systemctl start presence.target`,
+  `./scripts/preflight.sh`, then the ALFA/Nooelec/feed recovery tests.
+
 ## Enclosure — only after Stage 5 passes
 
 - Caliper the actual parts (especially hub and brick dimensions, and the

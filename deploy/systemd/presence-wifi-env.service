@@ -1,0 +1,19 @@
+[Unit]
+Description=ALFA WiFi-environment capture (root)
+Wants=network.target
+After=network.target sniffer-monitor.service
+PartOf=presence.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/home/otxwes/presence-bench
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/otxwes/.venvs/presence/bin/python -m presence.sensors.wifi_env --iface wlan1 --udp-port 9998
+Restart=always
+RestartSec=2
+TimeoutStopSec=5
+
+[Install]
+WantedBy=presence.target

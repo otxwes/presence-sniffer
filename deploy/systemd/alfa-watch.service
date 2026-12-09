@@ -1,0 +1,7 @@
+[Unit]
+Description=Restore ALFA monitor mode if it dropped
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/alfa-watch.sh
