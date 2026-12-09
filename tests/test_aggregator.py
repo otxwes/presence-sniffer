@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from presence.aggregator import Aggregator
+from presence.aggregator import Aggregator, wire_threat_lane
 from presence.bus import EventBus
 from presence.events import PresenceEvent
 from presence.sensors.rf_sensor import RfReading
@@ -18,6 +18,33 @@ def test_rssi_floor_excludes_far_devices():
     snap = agg._make_snapshot()
     assert snap.density == 1
     assert snap.proximity == pytest.approx(PresenceEvent("x", "ble", rssi=-60).proximity)
+
+
+def test_threat_lane_can_be_disabled_for_the_installation():
+    bus = EventBus()
+    sent = []
+
+    class FakeOsc:
+        async def on_threat(self, threat):
+            sent.append(threat)
+
+    wire_threat_lane(bus, FakeOsc(), enabled=False)
+    asyncio.run(bus.publish("threat", object()))
+    assert sent == []
+
+
+def test_threat_lane_forwards_when_enabled():
+    bus = EventBus()
+    sent = []
+
+    class FakeOsc:
+        async def on_threat(self, threat):
+            sent.append(threat)
+
+    wire_threat_lane(bus, FakeOsc(), enabled=True)
+    payload = object()
+    asyncio.run(bus.publish("threat", payload))
+    assert sent == [payload]
 
 
 def test_environment_and_rf_decay_when_stale():

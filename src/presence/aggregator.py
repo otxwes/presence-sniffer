@@ -177,12 +177,33 @@ def _sensor_label(sensor) -> str:
     return sensor.source
 
 
+def wire_threat_lane(bus: EventBus, osc: OscBridge,
+                     enabled: bool = True) -> SurveillanceScorer | None:
+    """Wire the surveillance-proxy lane unless the caller disables it.
+
+    The Choir installation does not use this research lane; the aggregator
+    keeps it available for the Phase 2b experiments.
+    """
+    if not enabled:
+        return None
+    scorer = SurveillanceScorer(bus)
+    bus.subscribe("event", scorer.on_event)
+    bus.subscribe("snapshot", scorer.on_snapshot)
+    bus.subscribe("threat", osc.on_threat)
+    return scorer
+
+
 async def main() -> None:
     parser = argparse.ArgumentParser(description="presence-sniffer aggregator")
     parser.add_argument("--simulator", action="store_true", help="use built-in device simulator")
     parser.add_argument("--print", dest="print_events", action="store_true")
     parser.add_argument("--osc-host", default="127.0.0.1")
     parser.add_argument("--osc-port", type=int, default=9090)
+    parser.add_argument(
+        "--no-threat",
+        action="store_true",
+        help="do not run the surveillance-proxy research lane",
+    )
     parser.add_argument(
         "--visual-port",
         type=int,
@@ -263,10 +284,7 @@ async def main() -> None:
     bus.subscribe("environment", aggregator.on_environment)
     bus.subscribe("rf", aggregator.on_rf)
     bus.subscribe("snapshot", osc.on_snapshot)
-    scorer = SurveillanceScorer(bus)
-    bus.subscribe("event", scorer.on_event)
-    bus.subscribe("snapshot", scorer.on_snapshot)
-    bus.subscribe("threat", osc.on_threat)
+    wire_threat_lane(bus, osc, enabled=not args.no_threat)
 
     # Aggregate-only visibility meter; identical state feeds the page and JSON.
     visual = VisualState()

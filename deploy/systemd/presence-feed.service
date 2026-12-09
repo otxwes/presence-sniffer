@@ -24,6 +24,7 @@ ExecStart=/home/otxwes/.venvs/presence/bin/python -m presence.aggregator \
     --baseline state/baseline.json \
     --visual-port 8080 \
     --log-dir logs \
+    --no-threat \
     --print
 Restart=always
 RestartSec=2
