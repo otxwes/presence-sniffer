@@ -21,6 +21,7 @@ from .baseline import (
     save_baseline,
 )
 from .bus import EventBus
+from .control import SensitivityControl
 from .events import PresenceEvent, PresenceSnapshot
 from .osc_bridge import OscBridge
 from .simulator import DeviceSimulator
@@ -28,6 +29,11 @@ from .threat import SurveillanceScorer
 from .purity import PurityCalculator
 from .sensors.rf_sensor import RfReading
 from .sensors.wifi_env import WifiEnvironment
+from .sensitivity import (
+    DEFAULT_SENSITIVITY_PATH,
+    resolve_sensitivity,
+    save_sensitivity,
+)
 from .session_log import SessionLogger
 from .sound import SoundMapper
 from .visual import VisualServer, VisualState
@@ -257,6 +263,24 @@ async def main() -> None:
         default="",
         help="append snapshot/purity/sound JSONL records to this directory (off when empty)",
     )
+    parser.add_argument(
+        "--sensitivity",
+        type=float,
+        default=None,
+        metavar="FACTOR",
+        help="initial presence sensitivity 0.25-4.0 (default: persisted value or 1.0)",
+    )
+    parser.add_argument(
+        "--sensitivity-file",
+        default=str(DEFAULT_SENSITIVITY_PATH),
+        help="path to the persisted live sensitivity JSON",
+    )
+    parser.add_argument(
+        "--control-port",
+        type=int,
+        default=9091,
+        help="listen for live OSC control (/sensitivity) on this UDP port (0 disables)",
+    )
     args = parser.parse_args()
 
     logging_setup()
@@ -381,15 +405,42 @@ async def main() -> None:
           f"proximity={baseline.proximity} "
           f"sample_count={baseline.sample_count}", file=sys.stderr)
 
-    purity = PurityCalculator(baseline=baseline)
+    sensitivity = resolve_sensitivity(args.sensitivity, args.sensitivity_file)
+    print(f"[sensitivity] {sensitivity:.2f} (range 0.25-4.0)", file=sys.stderr)
+
+    purity = PurityCalculator(baseline=baseline, sensitivity=sensitivity)
     bus.subscribe("purity", osc.on_purity)
 
     # Derived control lane: snapshots set the amount, purity sets the character;
     # on_purity publishes the single ``sound`` state per purity tick.
-    sound = SoundMapper(bus, baseline=baseline)
+    sound = SoundMapper(bus, baseline=baseline, sensitivity=sensitivity)
     bus.subscribe("snapshot", sound.on_snapshot)
     bus.subscribe("purity", sound.on_purity)
     bus.subscribe("sound", osc.on_sound)
+
+    control_server: SensitivityControl | None = None
+    if args.control_port:
+        def _apply_sensitivity(value: float) -> None:
+            purity.set_sensitivity(value)
+            sound.set_sensitivity(value)
+            try:
+                save_sensitivity(value, args.sensitivity_file)
+            except OSError as exc:
+                logging.getLogger(__name__).warning(
+                    "sensitivity not persisted: %s", exc)
+            print(f"[sensitivity] {value:.2f}", file=sys.stderr)
+
+        control_server = SensitivityControl(
+            _apply_sensitivity, host="0.0.0.0", port=args.control_port)
+        try:
+            control_port = await control_server.start()
+        except OSError as exc:
+            control_server = None
+            logging.getLogger(__name__).warning(
+                "control listener disabled (bind failed): %s", exc)
+        else:
+            print(f"aggregator: control -> udp {control_port} "
+                  "(/sensitivity)", file=sys.stderr)
 
     async def _purity_loop() -> None:
         """Purity feeds off the same snapshot cadence as the scorer."""
@@ -416,6 +467,9 @@ async def main() -> None:
 
     if visual_server is not None:
         visual_server.stop()
+
+    if control_server is not None:
+        control_server.stop()
 
 
 def logging_setup() -> None:
