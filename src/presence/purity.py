@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 
 from .baseline import PurityBaseline
 from .events import PresenceSnapshot
+from .sensitivity import DEFAULT_SENSITIVITY, clamp_sensitivity
 
 DENSITY_DELTA_SATURATE = 8.0  # density above baseline at which term hits 1.0
 CHURN_DELTA_SATURATE = 2.0    # churn above baseline at which term hits 1.0
@@ -54,12 +55,19 @@ class PurityCalculator:
     W_CHURN = 0.15
 
     def __init__(self, clock=time.time,
-                 baseline: PurityBaseline | None = None) -> None:
+                 baseline: PurityBaseline | None = None,
+                 sensitivity: float = DEFAULT_SENSITIVITY) -> None:
         self._clock = clock
         self._baseline = baseline or PurityBaseline()
+        self._sensitivity = clamp_sensitivity(sensitivity)
         self._last_ts: float | None = None
         self._interference_raw = 0.0
         self._interference = 0.0
+
+    def set_sensitivity(self, value: float) -> float:
+        """Update the delta scale live without restarting smoothing."""
+        self._sensitivity = clamp_sensitivity(value)
+        return self._sensitivity
 
     def set_baseline(self, baseline: PurityBaseline) -> None:
         """Adopt a new quiet-room reference and restart smoothing."""
@@ -71,14 +79,16 @@ class PurityCalculator:
         """Pure function: a snapshot -> instantaneous interference 0..1.
 
         Only the positive delta above the baseline contributes, so a room
-        resting at its quiet-state baseline reads as pristine.
+        resting at its quiet-state baseline reads as pristine. Sensitivity
+        scales those deltas before saturation.
         """
         b = self._baseline
-        density_term = min(max(0.0, snap.density - b.density)
+        s = self._sensitivity
+        density_term = min(max(0.0, snap.density - b.density) * s
                            / DENSITY_DELTA_SATURATE, 1.0)
-        churn_term = min(max(0.0, snap.churn - b.churn)
+        churn_term = min(max(0.0, snap.churn - b.churn) * s
                          / CHURN_DELTA_SATURATE, 1.0)
-        proximity_term = min(max(0.0, snap.proximity - b.proximity)
+        proximity_term = min(max(0.0, snap.proximity - b.proximity) * s
                              / PROXIMITY_DELTA_SATURATE, 1.0)
         return max(0.0, min(1.0, (
             self.W_PROXIMITY * proximity_term

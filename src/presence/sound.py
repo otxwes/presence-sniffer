@@ -21,6 +21,7 @@ from .baseline import PurityBaseline
 from .bus import EventBus
 from .events import PresenceSnapshot
 from .purity import PurityScore
+from .sensitivity import DEFAULT_SENSITIVITY, clamp_sensitivity
 
 VOICE_CAP = 8
 DEVICES_PER_VOICE = 2.0
@@ -73,10 +74,12 @@ class SoundMapper:
     """
 
     def __init__(self, bus: EventBus, baseline: PurityBaseline | None = None,
-                 clock=time.time) -> None:
+                 clock=time.time,
+                 sensitivity: float = DEFAULT_SENSITIVITY) -> None:
         self._bus = bus
         self._baseline = baseline or PurityBaseline()
         self._clock = clock
+        self._sensitivity = clamp_sensitivity(sensitivity)
         self._snapshot = PresenceSnapshot()
         self._voice_count = 0
         self._brightness = 0.0
@@ -85,19 +88,26 @@ class SoundMapper:
         self._last_pulse_ts: float | None = None
         self._last_smooth_ts: float | None = None
 
+    def set_sensitivity(self, value: float) -> float:
+        """Update the delta scale live without resetting smoothing."""
+        self._sensitivity = clamp_sensitivity(value)
+        return self._sensitivity
+
     async def on_snapshot(self, snap: PresenceSnapshot) -> None:
         now = self._clock()
         self._snapshot = snap
         b = self._baseline
+        s = self._sensitivity
 
-        density_delta = max(0.0, snap.density - b.density)
+        density_delta = max(0.0, snap.density - b.density) * s
         self._voice_count = (
             0 if density_delta < 1
             else min(VOICE_CAP, math.ceil(density_delta / DEVICES_PER_VOICE))
         )
 
         brightness_tgt = _clamp(
-            (snap.proximity - b.proximity) / BRIGHTNESS_DELTA_FULL, 0.0, 1.0)
+            (snap.proximity - b.proximity) * s / BRIGHTNESS_DELTA_FULL,
+            0.0, 1.0)
         color_tgt = _clamp(snap.band_balance, -1.0, 1.0)
         if self._last_smooth_ts is None:
             self._brightness = brightness_tgt
@@ -110,7 +120,7 @@ class SoundMapper:
                 1.0 - math.exp(-dt / COLOR_TAU))
         self._last_smooth_ts = now
 
-        churn_delta = max(0.0, snap.churn - b.churn)
+        churn_delta = max(0.0, snap.churn - b.churn) * s
         if (
             churn_delta > CHURN_ARTICULATION_THRESHOLD
             and (
