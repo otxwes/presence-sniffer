@@ -91,6 +91,8 @@ def test_choir_patch_structure_and_osc_route():
         assert required in texts, required
     assert "plugin~ 2" not in texts
     assert "plugout~ 2" not in texts
+    assert "* 1." in texts
+    assert "*" not in texts
     assert texts.count("overdrive~ 1") == 2
     assert texts.count("comb~ 50 8. 0.8 0.5 0.3") == 2
     assert texts.count("tanh~") == 2
@@ -177,7 +179,7 @@ def test_choir_watchdog_wiring():
     gt = by_text["> 3000"][0]
     sel = by_text["select 1"][0]
     gate = by_text["f 0"][0]
-    mul = by_text["*"][0]
+    mul = by_text["* 1."][0]
     assert _has_edge(edges, udp, 0, trig, 0)
     assert _has_edge(edges, trig, 0, timer, 0)
     assert _has_edge(edges, metro, 0, timer, 1)

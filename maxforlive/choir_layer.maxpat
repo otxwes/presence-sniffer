@@ -627,7 +627,7 @@
 				"box": {
 					"id": "dw-mul",
 					"maxclass": "newobj",
-					"text": "*",
+					"text": "* 1.",
 					"numinlets": 2,
 					"numoutlets": 1,
 					"patching_rect": [
