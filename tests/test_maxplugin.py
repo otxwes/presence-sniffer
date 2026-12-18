@@ -83,12 +83,14 @@ def test_choir_patch_structure_and_osc_route():
     _check_patchlines(patcher)
     texts = [b.get("text", "") for b in boxes.values()]
 
-    for required in ("plugin~ 2", "plugout~ 2", "udpreceive 9090",
+    for required in ("plugin~", "plugout~", "udpreceive 9090",
                      "poly~ voice 8", "live.thisdevice",
                      "prepend /sensitivity", "udpsend 192.168.50.2 9091",
                      "metro 500", "timer", "> 3000", "select 1", "f 0",
                      "noise~", "*~ 0.06", "clip~ -0.9 0.9"):
         assert required in texts, required
+    assert "plugin~ 2" not in texts
+    assert "plugout~ 2" not in texts
     assert texts.count("overdrive~ 1") == 2
     assert texts.count("comb~ 50 8. 0.8 0.5 0.3") == 2
     assert texts.count("tanh~") == 2

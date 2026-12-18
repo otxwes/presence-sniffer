@@ -1396,7 +1396,7 @@
 				"box": {
 					"id": "plug",
 					"maxclass": "newobj",
-					"text": "plugin~ 2",
+					"text": "plugin~",
 					"numinlets": 2,
 					"numoutlets": 2,
 					"patching_rect": [
@@ -1415,7 +1415,7 @@
 				"box": {
 					"id": "plugout",
 					"maxclass": "newobj",
-					"text": "plugout~ 2",
+					"text": "plugout~",
 					"numinlets": 2,
 					"numoutlets": 2,
 					"patching_rect": [

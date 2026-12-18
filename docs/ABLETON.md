@@ -60,10 +60,11 @@ same folder).
 
 ### I/O and dry/wet
 
-- `plugin~ 2` → dry path (L/R).
-- `plugin~ 2` → stereo shadow path + mono voice bus (added to both channels).
+- `plugin~` (no argument = default stereo 2-channel input) → dry path (L/R).
+- `plugin~` → stereo shadow path + mono voice bus (added to both channels).
 - Dry gain `1 - dry_wet` and wet gain `dry_wet`, both smoothed over 50 ms
-  with `line~`; sum dry + wet → × Master → `clip~ -0.9 0.9` → `plugout~ 2`.
+  with `line~`; sum dry + wet → × Master → `clip~ -0.9 0.9` → `plugout~`
+  (no argument = default stereo 2-channel output).
 
 ### OSC input
 

@@ -24,7 +24,7 @@ runbook) is already built; this extends the remaining offline Task 9.
 - `maxforlive/voice.maxpat` — one `poly~` voice: two detuned `cycle~`
   oscillators, slow attack/release envelope, per-voice gain ~0.1, `out~ 1`.
 - `maxforlive/choir_layer.maxpat` — source-agnostic stereo Max for Live audio
-  effect (`plugin~ 2`/`plugout~ 2`) with dry/wet crossfade, 8 fixed D minor
+  effect (`plugin~`/`plugout~`, default stereo) with dry/wet crossfade, 8 fixed D minor
   pentatonic voices, brightness low-pass, articulation accent, RF pitch drift,
   shadow chain (drive → comb → filter → soft clip), color balance, OSC
   watchdog/dry fallback, artist dials (Voice Level, Shadow Level, Master,
@@ -187,7 +187,7 @@ runbook) is already built; this extends the remaining offline Task 9.
   ping (`noise~` → `onepole~` → fast `line~` envelope) into the voice bus.
 - **Pitch drift:** `/rf_warmth` → scale to depth (0..1.5 Hz) → `*~` with a very
   slow `cycle~ 0.06` LFO → `poly~` signal inlet 2.
-- **Shadow (stereo):** source from `plugin~ 2` → per-channel `overdrive~`
+- **Shadow (stereo):** source from `plugin~` → per-channel `overdrive~`
   (drive mapped from `/shadow`, 1..8) → `comb~` (max delay 50 ms; delay and
   feedback mapped from `/texture`) → `onepole~` (cutoff mapped from
   `/texture`, ~6000→600 Hz) → `tanh~`. Shadow gain = `/shadow` × Shadow Level
@@ -197,7 +197,7 @@ runbook) is already built; this extends the remaining offline Task 9.
   gain = Shadow Level × `/shadow` × shadow balance.
 - **Dry/wet:** gated `dry_wet` → `line~ 50` wet gain and `1 − gated` →
   `line~ 50` dry gain; output = dry × dry gain + (shadow + voices) × wet gain;
-  then × Master, `clip~ -0.9 0.9`, `plugout~ 2`.
+  then × Master, `clip~ -0.9 0.9`, `plugout~`.
 - **Watchdog:** `timer` left inlet reset on every `udpreceive` message; a
   `metro 500` bangs the right inlet and `> 3000` detects loss. Loss sets the
   gate to 0; any incoming message sets it back to 1. The gate multiplies the
