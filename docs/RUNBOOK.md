@@ -168,6 +168,14 @@ Do this once per venue, then leave the settings alone during the run.
   inviting at baseline, the shadow uncomfortable but musical, and
   deactivation should audibly clear the room. Do not make the shadow so harsh
   that visitors leave.
+- **Sensitivity.** Use the **Sensitivity** dial in `choir_layer` (0.25–4.0,
+  default 1.0) to scale how much one device matters: higher values make a
+  small gathering (e.g. 5 devices) strong; lower values make the same 5
+  devices subtle in a larger gathering. The value is sent to the Pi
+  (`192.168.50.2:9091`) and persisted in `state/sensitivity.json`. If the
+  dial is unavailable, run `scripts/set_sensitivity.py <value> --host
+  192.168.50.2`. Start around 1.0 and adjust as the room fills; keep the
+  baseline captured with the room empty.
 - **Visual.** Confirm the meter tracks the audio and says "signals," not
   "people."
 
@@ -202,6 +210,7 @@ Record:
 | A serial board missing | `ls /dev/serial/by-id/`; `journalctl -u presence-feed` | reseat the board; the service restarts every 2 s |
 | Visual says stale | feed/OSC stopped, or Pi overloaded | `systemctl restart presence-feed`; check `journalctl` |
 | Max device stuck wet | OSC/network lost | the Max watchdog returns to dry within 3 s; restore the feed |
+| Sensitivity dial does nothing | Pi link / UDP 9091 / control listener | verify `192.168.50.2:9091` is reachable and `presence-feed` is running; use `scripts/set_sensitivity.py` to test |
 | Purity never reaches 1.0 | baseline wrong, or room not empty at capture | recapture with the sensors connected and the room empty |
 | Disk filling | `df -h` | archive/remove old `logs/` and recordings; keep ≥ 1 GB free |
 

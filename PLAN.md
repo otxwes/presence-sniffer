@@ -184,12 +184,21 @@ its stage headers carry the ✅/⏳ status.
   Nooelec SMArt v5 Bundle (2026-10-24) after both Blog V3 units were DOA;
   V4L rejected (needs Blog driver fork, dongle-only).
 
-### The Choir installation (2026-12-08)
+### The Choir installation (2026-12-08; Max layer 2026-12-17)
 
-- Code phase (Tasks 1–8) complete: 96 tests; baseline-relative purity, RSSI
-  gate, sound mapping, 16-address OSC, visual meter, JSONL logging.
+- Code phase (Tasks 1–8) complete: baseline-relative purity, RSSI gate, sound
+  mapping, 16-address OSC, visual meter, JSONL logging.
+- Max for Live layer built (2026-12-17): `voice.maxpat`,
+  `choir_layer.maxpat`, generated `choir_layer.amxd` installed into the
+  Ableton User Library + `voice.maxpat` in the Max 9 Library; uses
+  `udpreceive 9090` → `route` (no `OSC-route`), watchdog dry fallback, and
+  Voice/Shadow/Master/Sensitivity dials.
+- Live Sensitivity control built: Max dial → `/sensitivity` → Pi UDP 9091,
+  scales baseline-relative purity/sound deltas (0.25–4.0, default 1.0) and
+  persists to `state/sensitivity.json`; 113 tests pass.
 - Network docs/helper and systemd/preflight units committed; bench deployment
   and recovery tests pending (bench unreachable 2026-12-08).
-- Runbook/signage/line-out recording committed; Max audio layer and the
-  multi-hour 3–5 person run next.
+- Runbook/signage/line-out recording committed; next: audition the Max
+  device in Ableton (listening check), redeploy the feed to the Pi, then the
+  multi-hour 3–5 person run.
 

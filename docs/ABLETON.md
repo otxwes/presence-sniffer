@@ -6,81 +6,68 @@ an Ableton loop, a pre-recorded mix, a live input, or later a CDJ/mixer.
 
 ## Files
 
-- `maxforlive/presence_osc.maxpat` — receiver/display for the 16 OSC addresses.
-- `maxforlive/voice.maxpat` — one `poly~` voice (build this first).
-- `maxforlive/choir_layer.maxpat` — the audio effect (dry/wet, voices, shadow,
-  watchdog); save it as `choir_layer.amxd` in the Ableton User Library.
+- `maxforlive/voice.maxpat` — one `poly~` voice (two detuned oscillators,
+  slow attack/release, fixed D minor pentatonic note per slot).
+- `maxforlive/choir_layer.maxpat` — the audio effect (dry/wet, 8 voices,
+  shadow, watchdog, dials, status, Sensitivity control).
+- `maxforlive/choir_layer.amxd` — generated from `choir_layer.maxpat` and
+  installed into the Ableton User Library (not committed; `.maxpat` files are
+  the source of truth).
+- `scripts/build_max_amxd.py` — wraps `choir_layer.maxpat` into the `.amxd`
+  container; `--check` validates the container, `--install` installs the
+  device and `voice.maxpat`.
 - `scripts/send_test_osc.py` — scripted test signals; no Pi needed.
+- `scripts/set_sensitivity.py` — send a live `/sensitivity` value to the
+  aggregator control port (useful without the Max dial / on the bench).
+- `maxforlive/presence_osc.maxpat` — older receiver/display reference for the
+  16 OSC addresses. It uses the `OSC-route` external, which is not present in
+  the bundled Max 9 resources; `choir_layer.maxpat` uses built-in
+  `udpreceive 9090` → `route` instead and does not need `OSC-route`.
 
 ## Prerequisites
 
-- Ableton Live Suite with Max for Live.
-- Max 8 (the Max for Live editor).
-- The `OSC-route` object is part of the Max 8 extras; if it is missing, install
-  the CNMAT/JazzMutant package, or use `udpreceive` + `route` on the raw OSC
-  form.
+- Ableton Live Suite with Max for Live (bundled Max 9 works).
+- No extra Max packages or externals; the plugin uses only bundled Max 9
+  objects.
 - The Python sender uses the repo venv: `.venv/bin/python`.
 
-## 1. `voice.maxpat` — one voice
+## 1. Build and install
 
-Build a small voice patch:
+```bash
+.venv/bin/python scripts/build_max_amxd.py --check
+.venv/bin/python scripts/build_max_amxd.py --install
+```
 
-- `inlet` (note number) → `mtof` → `cycle~` (plus a second `cycle~` detuned by
-  about +0.1 Hz).
-- `thispoly~` → `line~ 0 2500` (slow attack) and a long release; multiply the
-  oscillator(s) by the envelope with `*~`.
-- Sum to `outlet~`.
-- Per-voice gain around `0.08–0.12` so eight voices do not clip.
+`--install` copies `choir_layer.amxd` and `voice.maxpat` to
+`~/Music/Ableton/User Library/Presets/Audio Effects/Max Audio Effect/choir/`
+and copies `voice.maxpat` to `~/Documents/Max 9/Library/` so `poly~ voice 8`
+resolves. To open the source patch directly in Max, open
+`maxforlive/choir_layer.maxpat` (its sibling `voice.maxpat` resolves from the
+same folder).
 
-Save it as `maxforlive/voice.maxpat`.
+## 2. `voice.maxpat` — one voice
 
-## 2. `choir_layer.maxpat` — the effect
+- `loadbang` → `thispoly~` → `select 1..8` selects the slot's fixed MIDI note
+  `50 53 55 57 60 62 65 67` → `mtof` → `sig~`.
+- `in~ 2` carries the pitch-drift signal (Hz) from the parent; it is added to
+  both oscillator frequencies.
+- Two `cycle~` oscillators: the second is detuned by +0.1 Hz.
+- `in 1` receives gate messages `1`/`0`; `select 1 0` triggers `line~ 0` with
+  `1 2500` (2.5 s attack) or `0 5000` (5 s release).
+- Oscillator sum × envelope × `0.1` per-voice gain → `out~ 1`.
+
+## 3. `choir_layer.maxpat` — the effect
 
 ### I/O and dry/wet
 
-- `plugin~ 2` → dry path.
-- `plugin~ 2` → wet path.
-- Sum dry and wet, then `clip~ -0.9 0.9` → `plugout~ 2`.
-- Dry gain `1 - dry_wet`; wet gain `dry_wet`; smooth both with `line~ 50`.
+- `plugin~ 2` → dry path (L/R).
+- `plugin~ 2` → stereo shadow path + mono voice bus (added to both channels).
+- Dry gain `1 - dry_wet` and wet gain `dry_wet`, both smoothed over 50 ms
+  with `line~`; sum dry + wet → × Master → `clip~ -0.9 0.9` → `plugout~ 2`.
 
-### Voices
+### OSC input
 
-- `poly~ voice 8` with fixed MIDI notes
-  `50 53 55 57 60 62 65 67` (D minor pentatonic).
-- `/voice_count` (0–8) sends note-ons for slots below the count and note-offs
-  for slots above it. If the installed `poly~` lacks `noteoff`, use
-  `thispoly~`-driven amplitude gating instead; the audible result is the same.
-- `/voice_brightness` (0–1) → a low-pass filter on the voice bus
-  (`onepole~` or `biquad~`).
-- `/articulation` (a pulse) → a short bright accent: a filtered noise ping or
-  a fast envelope on the top voice.
-- Raw `/rf_warmth` (0–1) → a very slow pitch-drift LFO on the voice
-  oscillators.
-
-### Shadow (corrosion)
-
-Wet bus → `overdrive~` → `comb~` (short delay, feedback) → `onepole~` →
-`tanh~`/`clip~`.
-
-- `/shadow` (0–1) controls drive and the shadow's wet gain.
-- `/texture` (0–1) controls comb time/feedback and filter cutoff.
-- `/color` (-1..1) biases the voice-vs-shadow balance: BLE-positive = voices,
-  WiFi-negative = shadow.
-
-### Watchdog / fail-safe
-
-- `udpreceive 9090` → `OSC-route` for the sound addresses.
-- A `metro 500` resets a `timer` on every OSC message. If no message arrives
-  for 3 s, force `dry_wet` to 0 and show status 0; when messages return,
-  restore status 1 and let the incoming `dry_wet` take over.
-- The watchdog gate must multiply the incoming value, not replace it
-  permanently.
-- Expose `live.dial` controls for `Voice Level`, `Shadow Level`, and `Master`
-  so the artist can tune without editing the patch.
-
-### OSC addresses
-
-The receiver should handle:
+`udpreceive 9090` → `route` with all 16 addresses:
 
 ```
 /density /churn /proximity /band_balance /rf_warmth /wifi_aps /wifi_busy
@@ -88,14 +75,66 @@ The receiver should handle:
 /voice_count /voice_brightness /articulation /shadow /texture /color /dry_wet
 ```
 
-The installation feed runs with `--no-threat`, so the dormant
-`/surveillance_*` research lane is not sent. The Max patch never routes it.
+The installation feed runs with `--no-threat`, so `/surveillance_*` is not
+sent and the patch never routes it.
 
-## 3. Ableton session
+### Voices
+
+- `poly~ voice 8` with fixed MIDI notes `50 53 55 57 60 62 65 67` (D minor
+  pentatonic).
+- `/voice_count` (0–8) selects a message that sends `target N` + gate `1` for
+  slots below the count and gate `0` for slots at/above it.
+- `/voice_brightness` (0–1) → `onepole~` low-pass cutoff (~300–6000 Hz,
+  smoothed with `line~`) on the voice bus.
+- `/articulation` pulse → short filtered noise ping (`noise~` → `onepole~` →
+  fast `line~` envelope) mixed into the voice bus.
+- Raw `/rf_warmth` (0–1) → slow `cycle~ 0.06` LFO depth → `poly~` signal inlet
+  2, adding pitch drift to all voices.
+
+### Shadow (corrosion)
+
+Stereo source → `overdrive~` → `comb~` (max delay 50 ms) → `onepole~` →
+`tanh~` → shadow gain.
+
+- `/shadow` (0–1) controls `overdrive~` drive (1–8) and the shadow's gain.
+- `/texture` (0–1) controls comb delay (2–20 ms), feedback (0–0.7), and filter
+  cutoff (6000→600 Hz), smoothed with `line~`.
+- `/color` (−1..1) maps to a voice balance (0..1); shadow balance is the
+  complement. Voice gain = Voice Level × voice balance; shadow gain =
+  Shadow Level × `/shadow` × shadow balance.
+
+### Watchdog / fail-safe
+
+- Every `udpreceive` message resets `timer` (left inlet) and sets the gate
+  to 1. `metro 500` polls `timer` (right inlet); `> 3000` → `select 1` sets
+  the gate to 0 after 3 s of silence.
+- The gate multiplies the latest `/dry_wet` (stored in `f 0` and re-emitted
+  when the gate changes) so gate 0 forces dry output; when messages return,
+  the gate returns to 1 and the incoming `/dry_wet` takes over.
+- A `live.toggle` (`Feed`) shows status 1/0.
+
+### Controls
+
+- `live.dial` **Voice Level** (0..1, init 1.0), **Shadow Level** (0..1, init
+  1.0), **Master** (0..1, init 0.9), and **Sensitivity** (0.25..4.0, init
+  1.0), placed in the device presentation.
+- **Sensitivity** → `prepend /sensitivity` → `udpsend 192.168.50.2 9091`
+  (Pi control listener). `live.thisdevice` bangs the dial on load so the
+  device sends its current value. On the bench, edit the `udpsend` host or use
+  `scripts/set_sensitivity.py --host <pi>`.
+- Sensitivity scales baseline-relative deltas in Python: at 1.0× the mapping
+  is unchanged; at 2× five devices feel stronger (more voices/shadow); at
+  0.25× they feel subtler. The aggregator persists the value in
+  `state/sensitivity.json`. Startup flags: `--sensitivity FLOAT`,
+  `--sensitivity-file PATH`, `--control-port 9091` (`0` disables the
+  listener).
+
+## 4. Ableton session
 
 1. Create an audio track with the chosen source (loop, pre-recorded mix, or
    line input).
-2. Put `choir_layer` on that track as an audio effect.
+2. Put `choir_layer` on that track as an audio effect (browser: User Library
+   → Presets → Audio Effects → Max Audio Effect → choir → `choir_layer`).
 3. Route the track to the master and the audio interface/speakers.
 4. For the later CDJ/mixer version, move the same device to a return track and
    use a send/return.
@@ -103,7 +142,7 @@ The installation feed runs with `--no-threat`, so the dormant
 Save the session as `ableton/choir_session.als` (not committed if it contains
 large media).
 
-## 4. Test without the Pi
+## 5. Test without the Pi
 
 Start the sender:
 
@@ -119,31 +158,36 @@ Expected, in order:
 4. **deactivate** — returns to clean.
 
 Then stop the sender and wait 3 s: the output returns to dry and the status
-indicator shows lost. Confirm no clipping at the loudest shadow.
+indicator shows 0 (lost). Confirm no clipping at the loudest shadow.
 
-## 5. Test with the live feed
+To test Sensitivity without the Pi:
+
+```bash
+.venv/bin/python -m presence.aggregator --simulator --control-port 9091
+.venv/bin/python scripts/set_sensitivity.py 2.0
+```
+
+Expected: the aggregator logs `[sensitivity] 2.00` and writes
+`state/sensitivity.json`; the next snapshots map more strongly.
+
+## 6. Test with the live feed
 
 When the Pi is reachable at `192.168.50.2` (or the bench Wi-Fi address), the
-feed sends OSC to the Mac. Open the patch and confirm the number boxes move.
-If the Mac firewall prompts, allow incoming UDP 9090 for Max/Ableton. If the
+feed sends OSC to the Mac on UDP 9090, and the Sensitivity dial sends
+`/sensitivity` back to the Pi on UDP 9091. Open the device and confirm the
+values move. If the Mac firewall prompts, allow incoming UDP 9090 for
+Max/Ableton; the Pi must allow incoming UDP 9091 for the aggregator. If the
 Mac is in stealth mode, the preflight ping may fail even though OSC works.
-
-## 6. Save and install
-
-- Save `choir_layer.maxpat` as a Max for Live **Audio Effect**
-  (`choir_layer.amxd`) into the Ableton User Library.
-- Keep the source `.maxpat` files in `maxforlive/` so the build is
-  reproducible.
-- Open `maxforlive/presence_osc.maxpat` once to confirm the 16-address route
-  and the number boxes; it is the receiver reference.
 
 ## Troubleshooting
 
 | Symptom | Check |
 |---|---|
-| No sound at clean | `plugin~`/`plugout~` routing; dry gain; source track level |
-| No voices | `/voice_count` reaching the patch; `poly~` note-ons; voice gain |
-| Shadow too harsh | lower `Shadow Level`/overdrive; raise the filter cutoff |
-| Wet layer stuck | watchdog timer/gate; the feed/OSC stopped; dry fallback |
-| No OSC | `udpreceive 9090`; `OSC-route` address list; Mac firewall UDP 9090 |
-| Clipping | `clip~ -0.9 0.9`; per-voice gain; master dial |
+| No sound at clean | `plugin~`/`plugout~` routing; dry gain; source track level; Master dial |
+| No voices | `/voice_count` reaching the patch; `poly~ voice 8` finding `voice.maxpat`; Voice Level dial |
+| Shadow too harsh | lower `Shadow Level`; raise `/texture` filter cutoff; lower overdrive range |
+| Wet layer stuck | watchdog timer/gate; the feed/OSC stopped; dry fallback within 3 s |
+| No OSC | `udpreceive 9090`; `route` address list; Mac firewall UDP 9090 |
+| Sensitivity dial does nothing | Pi reachable at `192.168.50.2`; `udpsend 192.168.50.2 9091`; aggregator `--control-port 9091`; firewall UDP 9091 |
+| Sensitivity resets on feed restart | `state/sensitivity.json` present/writable; check `--sensitivity-file` |
+| Clipping | `clip~ -0.9 0.9`; per-voice gain; Master dial |
