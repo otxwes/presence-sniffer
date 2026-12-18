@@ -50,8 +50,10 @@ or use `scripts/set_sensitivity.py --host <pi>`.
 ## Test
 
 ```bash
-.venv/bin/python scripts/send_test_osc.py --scenario all --delay 3
+.venv/bin/python scripts/send_test_osc.py --scenario all --delay 0.2 --hold 10
 ```
 
-Expected: clean → voices → shadow → clean; stopping the sender returns the
-device to dry within 3 s. Then use the live feed when the Pi is reachable.
+`--hold` keeps each phase active for at least that many seconds by resending
+its messages (so the 3 s Max watchdog stays alive). Expected: clean → voices →
+shadow → clean; stopping the sender returns the device to dry within 3 s.
+Then use the live feed when the Pi is reachable.

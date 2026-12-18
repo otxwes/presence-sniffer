@@ -229,7 +229,7 @@ runbook) is already built; this extends the remaining offline Task 9.
   container.
 - Open `choir_layer.maxpat` in Max / load `choir_layer.amxd` in Ableton and
   confirm no object errors.
-- Run `.venv/bin/python scripts/send_test_osc.py --scenario all --delay 3`:
+- Run `.venv/bin/python scripts/send_test_osc.py --scenario all --delay 0.2 --hold 10`:
   clean → voices join → strong musical shadow → clean; stop the sender and
   wait 3 s → dry fallback and status 0; confirm no clipping. Check an
   articulation pulse with a one-off OSC send. Send `/sensitivity 2.0` and

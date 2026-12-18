@@ -148,8 +148,12 @@ large media).
 Start the sender:
 
 ```bash
-.venv/bin/python scripts/send_test_osc.py --scenario all --delay 3
+.venv/bin/python scripts/send_test_osc.py --scenario all --delay 0.2 --hold 10
 ```
+
+`--hold` keeps each phase active for at least that many seconds by resending
+its messages (so the 3 s Max watchdog stays alive); use a larger value to
+listen longer. Without `--hold`, each scenario is sent once.
 
 Expected, in order:
 
