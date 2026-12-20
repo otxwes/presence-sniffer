@@ -168,6 +168,10 @@ def _ssh(ctx: CliContext, remote: str, timeout: float = 10.0) -> CommandResult:
     return ctx.runner(ssh_args(ctx.config, remote), None, timeout)
 
 
+def _reason(res: CommandResult) -> str:
+    return res.stderr.strip() or res.stdout.strip() or f"exit {res.returncode}"
+
+
 def _port_listening(ss_output: str, port: int) -> bool:
     needle = f":{port}"
     for line in ss_output.splitlines():
@@ -220,10 +224,15 @@ def run_check(ctx: CliContext) -> list[CheckResult]:
     # Link
     res = ctx.runner(["networksetup", "-getinfo", cfg.mac_service], None, 10.0)
     ip = parse_networksetup_ip(res.stdout)
+    mac_ok = res.returncode == 0 and ip == cfg.mac_ip
+    if mac_ok:
+        mac_detail = ip
+    elif res.returncode != 0:
+        mac_detail = f"{cfg.mac_service}: {_reason(res)}"
+    else:
+        mac_detail = f"found {ip or 'no IP address'} on {cfg.mac_service}"
     results.append(CheckResult(
-        "Link", f"Mac adapter has {cfg.mac_ip}/24",
-        res.returncode == 0 and ip == cfg.mac_ip,
-        ip or res.stderr.strip() or "no IP address"))
+        "Link", f"Mac adapter has {cfg.mac_ip}/24", mac_ok, mac_detail))
 
     res = ctx.runner(["ping", "-c", "1", "-W", "1000", cfg.pi_ip], None, 10.0)
     results.append(CheckResult(
@@ -376,7 +385,7 @@ def ensure_mac_ip(ctx: CliContext) -> str | None:
         None, 10.0)
     if res.returncode == 0:
         return f'set "{cfg.mac_service}" to {cfg.mac_ip}/24'
-    return f"failed to set {cfg.mac_service} to {cfg.mac_ip}/24: {res.stderr.strip()}"
+    return f"failed to set {cfg.mac_service} to {cfg.mac_ip}/24: {_reason(res)}"
 
 
 def ensure_pi_link(ctx: CliContext, bootstrap_host: str | None = None) -> list[str]:

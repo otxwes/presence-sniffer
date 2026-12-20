@@ -193,6 +193,26 @@ def test_check_rejects_stale_or_malformed_state(tmp_path):
     assert results["visual state fresh"].ok is False
 
 
+def test_check_and_up_report_missing_mac_service_clearly(tmp_path):
+    error = "Nonexistent Service is not a recognized network service. / ** Error: The parameters were not valid."
+
+    def runner(args, input_text=None, timeout=10.0):
+        args = list(args)
+        if args[:2] in (["networksetup", "-getinfo"], ["networksetup", "-setmanual"]):
+            return cli.CommandResult(4, error, "")
+        return make_runner()(args, input_text, timeout)
+
+    ctx = make_ctx(tmp_path, runner=runner)
+    ctx.config = cli.Config(mac_service="Nonexistent Service")
+    mac = next(r for r in cli.run_check(ctx) if r.name == "Mac adapter has 192.168.50.1/24")
+    assert mac.ok is False
+    assert "Nonexistent Service" in mac.detail
+    assert "not a recognized network service" in mac.detail
+
+    action = cli.ensure_mac_ip(ctx)
+    assert "not a recognized network service" in action
+
+
 def test_ensure_mac_ip_sets_manual_when_wrong(tmp_path):
     calls = []
     state = {"set": False}
