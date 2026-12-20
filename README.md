@@ -9,8 +9,11 @@ and cannot identify specific people or device owners.
 ## Quick start (Mac dev, Phase 0)
 
 ```bash
-./scripts/run.sh                  # creates .venv, installs deps
+./scripts/run.sh                  # creates .venv, installs deps + choir CLI
 source .venv/bin/activate
+choir check                       # verify link, sensors, OSC over Ethernet, plugin
+choir up                          # bring the bench online (fixes link/env/services)
+choir demo                        # prepare plugin + feed + Ableton, then open Live and load choir_layer
 python -m presence.aggregator --simulator          # runs sim + OSC bridge (Ctrl-C to stop)
 python -m presence.aggregator --simulator --print  # also prints events to console
 # real boards on the Pi (concurrently): board 1 WiFi = B8:…:D8, board 2 BLE = 44:…:68

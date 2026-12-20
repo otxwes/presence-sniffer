@@ -37,7 +37,17 @@ router is the fallback if the Pi and Mac must be separated.
 ## Before the run
 
 1. **Power and link.** Pi powered, ALFA and Nooelec connected, XIAO boards on
-   their by-id ports. Confirm the Mac can reach the Pi:
+   their by-id ports. From the Mac, the quickest path is:
+
+   ```bash
+   choir demo   # or: choir check to verify without launching Ableton
+   ```
+
+   `choir demo` fixes the Mac adapter IP / Pi `choir-link` / `OSC_HOST` if
+   needed, starts `presence.target`, verifies every sensor lane and OSC packets
+   on the Pi's `eth0` to `192.168.50.1:9090`, ensures the plugin is installed,
+   and opens Ableton if it is not running. The manual steps below remain the
+   reference. Confirm the Mac can reach the Pi:
 
    ```bash
    ssh otxwes@192.168.50.2
@@ -68,7 +78,9 @@ router is the fallback if the Pi and Mac must be separated.
 
    Every line must be `PASS`. The pre-flight checks the target, ALFA monitor
    mode, both serial ports, the baseline, a fresh `/state.json`, the Mac at
-   `192.168.50.1`, placeholders in `/etc/presence.env`, and disk space.
+   `192.168.50.1`, placeholders in `/etc/presence.env`, and disk space. From
+   the Mac, `choir check` gives the fuller bench report including the
+   Ethernet OSC path and plugin install.
 
 5. **Visual.** Open `http://192.168.50.2:8080/` on the Mac. It should show a
    fresh state (`stale: false`), the purity bar, and the anonymous dot field.

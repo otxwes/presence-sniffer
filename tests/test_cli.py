@@ -425,3 +425,93 @@ def test_run_up_returns_actions_and_check_results(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "ACTION  " in out
     assert out.index("ACTION  ") < out.index("[Link]")
+
+
+FRESH = {"ts": 100.0, "stale": False, "density": 12, "wifi_aps": 7, "wifi_busy": 5.0, "rf_warmth": 0.4}
+LIVE_LSOF = "Live    123 jackhuang 144u IPv4 0x0 0t0 UDP *:9090\n"
+
+
+def test_demo_installs_plugin_when_missing(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / "maxforlive").mkdir(parents=True)
+    (repo / "maxforlive" / "choir_layer.amxd").write_bytes(b"amxd")
+    (repo / "maxforlive" / "voice.maxpat").write_bytes(b"voice")
+    home = tmp_path / "home"
+    home.mkdir()
+
+    def install(args, input_text=None, timeout=10.0):
+        device = (home / "Music" / "Ableton" / "User Library" / "Presets" /
+                  "Audio Effects" / "Max Audio Effect" / "choir")
+        device.mkdir(parents=True, exist_ok=True)
+        (device / "choir_layer.amxd").write_bytes(b"amxd")
+        (device / "voice.maxpat").write_bytes(b"voice")
+        maxlib = home / "Documents" / "Max 9" / "Library"
+        maxlib.mkdir(parents=True, exist_ok=True)
+        (maxlib / "voice.maxpat").write_bytes(b"voice")
+        return cli.CommandResult(0, "installed\n", "")
+
+    runner = make_runner({
+        "--install": install,
+        "lsof": (0, LIVE_LSOF, ""),
+    })
+    ctx = make_ctx(tmp_path, runner=runner, samples=[dict(FRESH, ts=float(i)) for i in range(3)],
+                   repo=repo, home=home)
+    actions, results = cli.run_demo(ctx)
+    assert "installed choir_layer.amxd + voice.maxpat from repo" in actions
+    plugin = next(r for r in results if r.name == "choir_layer installed and matches repo")
+    assert plugin.ok is True
+
+
+def test_demo_launches_live_when_not_running(tmp_path):
+    opened = []
+    live = {"up": False}
+
+    def runner(args, input_text=None, timeout=10.0):
+        args = list(args)
+        if args[0] == "lsof":
+            return cli.CommandResult(0, LIVE_LSOF if live["up"] else "", "")
+        if args[0] == "pgrep":
+            return cli.CommandResult(1, "", "")
+        return make_runner()(args, input_text, timeout)
+
+    def opener(app):
+        opened.append(app)
+        live["up"] = True
+
+    ctx = make_ctx(tmp_path, runner=runner)
+    ctx.opener = opener
+    actions, result = cli.ensure_live_loaded(ctx)
+    assert opened == ["Ableton Live 12 Suite.app"]
+    assert "launched Ableton Live" in actions
+    assert result.name == "Live bound to UDP 9090 (choir_layer loaded)"
+    assert result.ok is True
+
+
+def test_demo_fails_when_live_never_binds_9090(tmp_path, capsys):
+    def runner(args, input_text=None, timeout=10.0):
+        args = list(args)
+        if args[0] == "lsof":
+            return cli.CommandResult(0, "", "")
+        if args[0] == "pgrep":
+            return cli.CommandResult(0, "123\n", "")
+        return make_runner()(args, input_text, timeout)
+
+    ctx = make_ctx(tmp_path, runner=runner)
+    _, result = cli.ensure_live_loaded(ctx, timeout=3)
+    assert result.ok is False
+    assert "load choir_layer" in result.detail
+
+    ctx2 = make_ctx(tmp_path, runner=runner,
+                    samples=[dict(FRESH, ts=float(i)) for i in range(3)])
+    assert cli.main(["demo"], ctx=ctx2) == 1
+    assert "FAIL" in capsys.readouterr().out
+
+
+def test_main_demo_prints_ready_and_visual_url(tmp_path, capsys):
+    runner = make_runner({"lsof": (0, LIVE_LSOF, "")})
+    ctx = make_ctx(tmp_path, runner=runner,
+                   samples=[dict(FRESH, ts=float(i)) for i in range(3)])
+    assert cli.main(["demo"], ctx=ctx) == 0
+    out = capsys.readouterr().out
+    assert "Ready" in out
+    assert "http://192.168.50.2:8080/" in out

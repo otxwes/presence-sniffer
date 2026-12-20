@@ -473,6 +473,64 @@ def run_up(
     return actions, run_check(ctx)
 
 
+def visual_url(config: Config) -> str:
+    return f"http://{config.pi_ip}:{config.visual_port}/"
+
+
+def ensure_plugin_installed(ctx: CliContext) -> str | None:
+    if plugin_check(ctx).ok:
+        return None
+    res = ctx.runner(
+        [sys.executable, str(ctx.repo_root / "scripts" / "build_max_amxd.py"), "--install"],
+        None, 30.0)
+    if res.returncode == 0:
+        return "installed choir_layer.amxd + voice.maxpat from repo"
+    return f"failed to install plugin: {res.stderr.strip()}"
+
+
+def live_bound(ctx: CliContext) -> bool:
+    res = ctx.runner(["lsof", "-nP", f"-iUDP:{ctx.config.osc_port}"], None, 10.0)
+    return res.returncode == 0 and "Live" in res.stdout and f":{ctx.config.osc_port}" in res.stdout
+
+
+def ensure_live_loaded(
+    ctx: CliContext,
+    timeout: float = 20.0,
+) -> tuple[list[str], CheckResult]:
+    cfg = ctx.config
+    name = f"Live bound to UDP {cfg.osc_port} (choir_layer loaded)"
+    actions: list[str] = []
+    if live_bound(ctx):
+        return [], CheckResult("Ableton", name, True, "")
+    launched = False
+    pgrep = ctx.runner(["pgrep", "-x", "Live"], None, 10.0)
+    if pgrep.returncode != 0:
+        ctx.opener(cfg.live_app)
+        actions.append("launched Ableton Live")
+        launched = True
+    attempts = max(1, int(timeout))
+    for _ in range(attempts):
+        ctx.sleeper(1.0)
+        if live_bound(ctx):
+            return actions, CheckResult("Ableton", name, True, "")
+    prefix = "Ableton launched" if launched else "Ableton open"
+    detail = f"{prefix}; load choir_layer on your source track and rerun 'choir demo'"
+    return actions, CheckResult("Ableton", name, False, detail)
+
+
+def run_demo(ctx: CliContext) -> tuple[list[str], list[CheckResult]]:
+    actions: list[str] = []
+    plugin_action = ensure_plugin_installed(ctx)
+    if plugin_action:
+        actions.append(plugin_action)
+    up_actions, results = run_up(ctx)
+    actions.extend(up_actions)
+    live_actions, live_result = ensure_live_loaded(ctx)
+    actions.extend(live_actions)
+    results.append(live_result)
+    return actions, results
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="choir", description="Choir bench/demo CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -500,7 +558,17 @@ def main(argv: Sequence[str] | None = None, ctx: CliContext | None = None) -> in
             print(f"ACTION  {action}")
         print(format_report(results))
         return 0 if all(r.ok for r in results) else 1
-    print(f"{args.command}: not implemented", file=sys.stderr)
+    if args.command == "demo":
+        actions, results = run_demo(ctx)
+        for action in actions:
+            print(f"ACTION  {action}")
+        print(format_report(results))
+        if all(r.ok for r in results):
+            print(
+                "Ready. Open Ableton and load choir_layer on your source track. "
+                f"Visual: {visual_url(ctx.config)}")
+            return 0
+        return 1
     return 1
 
 
