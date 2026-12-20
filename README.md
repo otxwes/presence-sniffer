@@ -14,6 +14,7 @@ source .venv/bin/activate
 choir check                       # verify link, sensors, OSC over Ethernet, plugin
 choir up                          # bring the bench online (fixes link/env/services)
 choir demo                        # prepare plugin + feed + Ableton, then open Live and load choir_layer
+choir feed                        # live compact sensor summary (--once for one snapshot)
 python -m presence.aggregator --simulator          # runs sim + OSC bridge (Ctrl-C to stop)
 python -m presence.aggregator --simulator --print  # also prints events to console
 # real boards on the Pi (concurrently): board 1 WiFi = B8:…:D8, board 2 BLE = 44:…:68

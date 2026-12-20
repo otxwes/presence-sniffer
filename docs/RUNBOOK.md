@@ -84,6 +84,8 @@ router is the fallback if the Pi and Mac must be separated.
 
 5. **Visual.** Open `http://192.168.50.2:8080/` on the Mac. It should show a
    fresh state (`stale: false`), the purity bar, and the anonymous dot field.
+   For a compact live summary in the terminal, run `choir feed` (add
+   `--once` for one snapshot, or `--interval` to change the refresh rate).
 
 6. **Audio.** Open the Ableton session and confirm the Max device receives
    live OSC (the number boxes move). The device must be on the chosen source

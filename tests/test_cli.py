@@ -1,3 +1,4 @@
+import io
 import json
 from pathlib import Path
 import pytest
@@ -535,3 +536,93 @@ def test_main_demo_prints_ready_and_visual_url(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "Ready" in out
     assert "http://192.168.50.2:8080/" in out
+
+
+def test_format_feed_compact_summary():
+    state = {
+        "ts": 100.0, "stale": False, "density": 17, "churn": 0.17,
+        "proximity": 0.575, "band_balance": 1.0, "rf_warmth": 0.574,
+        "wifi_aps": 9, "wifi_busy": 3.2, "purity": 0.679, "interference": 0.321,
+    }
+    out = cli.format_feed(state, now=0.0)
+    assert out.startswith("Choir live — ")
+    assert "fresh" in out
+    for piece in ("density 17", "churn 0.17", "proximity 0.58", "balance +1.00",
+                  "aps 9", "busy 3.2", "warmth 0.57", "purity 0.68", "interference 0.32"):
+        assert piece in out, (piece, out)
+    assert "stale" in cli.format_feed(dict(state, stale=True), now=0.0)
+
+
+def test_feed_once_prints_summary_and_exits_zero(tmp_path):
+    state = {"ts": 100.0, "stale": False, "density": 17, "churn": 0.17,
+             "proximity": 0.575, "band_balance": 1.0, "rf_warmth": 0.574,
+             "wifi_aps": 9, "wifi_busy": 3.2, "purity": 0.679, "interference": 0.321}
+    ctx = make_ctx(tmp_path, samples=[state])
+    stream = io.StringIO()
+    assert cli.run_feed(ctx, once=True, stream=stream, is_tty=False) == 0
+    assert "density 17" in stream.getvalue()
+    assert "fresh" in stream.getvalue()
+
+
+def test_feed_once_unreachable_returns_one(tmp_path):
+    ctx = make_ctx(tmp_path, samples=[OSError("down")])
+    stream = io.StringIO()
+    assert cli.run_feed(ctx, once=True, stream=stream, is_tty=False) == 1
+    out = stream.getvalue()
+    assert "unreachable" in out.lower() and "down" in out
+
+
+def test_feed_once_malformed_state_returns_one(tmp_path):
+    ctx = make_ctx(tmp_path, samples=[{"stale": False}])
+    stream = io.StringIO()
+    assert cli.run_feed(ctx, once=True, stream=stream, is_tty=False) == 1
+    out = stream.getvalue()
+    assert "error" in out.lower()
+
+
+def test_feed_live_retries_errors_and_handles_ctrl_c(tmp_path):
+    state = {"ts": 100.0, "stale": False, "density": 17, "churn": 0.17,
+             "proximity": 0.575, "band_balance": 1.0, "rf_warmth": 0.574,
+             "wifi_aps": 9, "wifi_busy": 3.2, "purity": 0.679, "interference": 0.321}
+    ctx = make_ctx(tmp_path, samples=[OSError("down"), state])
+    sleeps = []
+
+    def sleeper(seconds):
+        sleeps.append(seconds)
+        if len(sleeps) == 2:
+            raise KeyboardInterrupt
+
+    ctx.sleeper = sleeper
+    stream = io.StringIO()
+    assert cli.run_feed(ctx, interval=0.5, stream=stream, is_tty=False) == 0
+    out = stream.getvalue()
+    assert "unreachable" in out.lower()
+    assert "density 17" in out
+    assert sleeps == [0.5, 0.5]
+    assert "\x1b[" not in out
+
+
+def test_feed_live_tty_uses_ansi_redraw(tmp_path):
+    state = {"ts": 100.0, "stale": False, "density": 17, "churn": 0.17,
+             "proximity": 0.575, "band_balance": 1.0, "rf_warmth": 0.574,
+             "wifi_aps": 9, "wifi_busy": 3.2, "purity": 0.679, "interference": 0.321}
+    ctx = make_ctx(tmp_path, samples=[state])
+    ctx.sleeper = lambda _s: (_ for _ in ()).throw(KeyboardInterrupt)
+    stream = io.StringIO()
+    assert cli.run_feed(ctx, stream=stream, is_tty=True) == 0
+    out = stream.getvalue()
+    assert out.startswith("\x1b[2J\x1b[H")
+    assert "density 17" in out
+
+
+def test_main_feed_once_and_interval_validation(tmp_path, capsys):
+    state = {"ts": 100.0, "stale": False, "density": 17, "churn": 0.17,
+             "proximity": 0.575, "band_balance": 1.0, "rf_warmth": 0.574,
+             "wifi_aps": 9, "wifi_busy": 3.2, "purity": 0.679, "interference": 0.321}
+    ctx = make_ctx(tmp_path, samples=[state])
+    assert cli.main(["feed", "--once"], ctx=ctx) == 0
+    assert "density 17" in capsys.readouterr().out
+
+    ctx2 = make_ctx(tmp_path, samples=[state])
+    assert cli.main(["feed", "--once", "--interval", "0"], ctx=ctx2) == 2
+    assert "must be > 0" in capsys.readouterr().err

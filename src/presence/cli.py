@@ -13,6 +13,7 @@ import sys
 import time
 import urllib.request
 from dataclasses import dataclass, field
+from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from typing import Callable, Sequence
 
@@ -540,6 +541,75 @@ def run_demo(ctx: CliContext) -> tuple[list[str], list[CheckResult]]:
     return actions, results
 
 
+def _fmt_fixed(value: float, places: int) -> str:
+    quant = Decimal(1).scaleb(-places)
+    return str(Decimal(str(float(value))).quantize(quant, rounding=ROUND_HALF_UP))
+
+
+def format_feed(state: dict, now: float | None = None) -> str:
+    stamp = time.strftime(
+        "%H:%M:%S", time.localtime(time.time() if now is None else now))
+    status = "stale" if state.get("stale") else "fresh"
+    balance = float(state["band_balance"])
+    balance_str = ("+" if balance >= 0 else "") + _fmt_fixed(balance, 2)
+    lines = [
+        f"Choir live — {stamp}   {status}",
+        (
+            f"presence   density {state['density']}   churn {_fmt_fixed(state['churn'], 2)}"
+            f"   proximity {_fmt_fixed(state['proximity'], 2)}"
+            f"   balance {balance_str}"
+        ),
+        f"ALFA env   aps {state['wifi_aps']}   busy {_fmt_fixed(state['wifi_busy'], 1)}",
+        f"RTL-SDR    warmth {_fmt_fixed(state['rf_warmth'], 2)}",
+        (
+            f"purity {_fmt_fixed(state['purity'], 2)}"
+            f"   interference {_fmt_fixed(state['interference'], 2)}"
+        ),
+    ]
+    return "\n".join(lines)
+
+
+def _feed_error(exc: Exception) -> str:
+    if isinstance(exc, OSError):
+        return f"Choir live — unreachable: {exc}"
+    return f"Choir live — error: {exc}"
+
+
+def run_feed(
+    ctx: CliContext,
+    *,
+    interval: float = 1.0,
+    once: bool = False,
+    stream=sys.stdout,
+    is_tty: bool | None = None,
+) -> int:
+    tty = stream.isatty() if is_tty is None else is_tty
+    if once:
+        try:
+            block = format_feed(ctx.state_fetcher(ctx.config))
+        except Exception as exc:  # noqa: BLE001 - report probe failure cleanly
+            stream.write(_feed_error(exc) + "\n")
+            stream.flush()
+            return 1
+        stream.write(block + "\n")
+        stream.flush()
+        return 0
+    try:
+        while True:
+            try:
+                block = format_feed(ctx.state_fetcher(ctx.config))
+            except Exception as exc:  # noqa: BLE001 - keep live view alive
+                block = _feed_error(exc)
+            if tty:
+                stream.write("\x1b[2J\x1b[H" + block + "\n")
+            else:
+                stream.write(block + "\n\n")
+            stream.flush()
+            ctx.sleeper(interval)
+    except KeyboardInterrupt:
+        return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="choir", description="Choir bench/demo CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -551,6 +621,19 @@ def build_parser() -> argparse.ArgumentParser:
         help="SSH host to run choir-link up when 192.168.50.2 is not yet reachable",
     )
     sub.add_parser("demo", help="prepare the Ableton demo: plugin, feed, and Live")
+    feed_parser = sub.add_parser("feed", help="live compact sensor summary")
+    feed_parser.add_argument(
+        "--interval",
+        type=float,
+        default=1.0,
+        metavar="SECONDS",
+        help="poll interval in seconds (default: 1.0)",
+    )
+    feed_parser.add_argument(
+        "--once",
+        action="store_true",
+        help="print one summary and exit",
+    )
     return parser
 
 
@@ -578,6 +661,12 @@ def main(argv: Sequence[str] | None = None, ctx: CliContext | None = None) -> in
                 f"Visual: {visual_url(ctx.config)}")
             return 0
         return 1
+    if args.command == "feed":
+        if args.interval <= 0:
+            print("choir feed: --interval must be > 0", file=sys.stderr)
+            return 2
+        return run_feed(
+            ctx, interval=args.interval, once=args.once, stream=sys.stdout)
     return 1
 
 
