@@ -365,11 +365,124 @@ def run_check(ctx: CliContext) -> list[CheckResult]:
     return results
 
 
+def ensure_mac_ip(ctx: CliContext) -> str | None:
+    cfg = ctx.config
+    res = ctx.runner(["networksetup", "-getinfo", cfg.mac_service], None, 10.0)
+    ip = parse_networksetup_ip(res.stdout)
+    if res.returncode == 0 and ip == cfg.mac_ip:
+        return None
+    res = ctx.runner(
+        ["networksetup", "-setmanual", cfg.mac_service, cfg.mac_ip, "255.255.255.0"],
+        None, 10.0)
+    if res.returncode == 0:
+        return f'set "{cfg.mac_service}" to {cfg.mac_ip}/24'
+    return f"failed to set {cfg.mac_service} to {cfg.mac_ip}/24: {res.stderr.strip()}"
+
+
+def ensure_pi_link(ctx: CliContext, bootstrap_host: str | None = None) -> list[str]:
+    cfg = ctx.config
+    actions: list[str] = []
+    ping_res = ctx.runner(["ping", "-c", "1", "-W", "1000", cfg.pi_ip], None, 10.0)
+    if ping_res.returncode != 0 and bootstrap_host:
+        remote = "cd ~/presence-bench && ./scripts/choir-link.sh up"
+        cmd = [
+            "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
+            f"{cfg.pi_user}@{bootstrap_host}", remote,
+        ]
+        res = ctx.runner(cmd, None, 10.0)
+        if res.returncode == 0:
+            actions.append(f"activated choir-link via bootstrap host {bootstrap_host}")
+        else:
+            actions.append(
+                f"failed to activate choir-link via bootstrap host {bootstrap_host}: {res.stderr.strip()}")
+        ctx.sleeper(1.0)
+
+    res = _ssh(ctx, "ip -4 addr show eth0")
+    if f"inet {cfg.pi_ip}/24" not in res.stdout:
+        res = _ssh(ctx, "cd ~/presence-bench && ./scripts/choir-link.sh up")
+        if res.returncode == 0:
+            actions.append("activated choir-link on Pi eth0")
+        else:
+            actions.append(f"failed to activate choir-link on Pi eth0: {res.stderr.strip()}")
+    return actions
+
+
+def ensure_pi_env(ctx: CliContext) -> str | None:
+    cfg = ctx.config
+    res = _ssh(ctx, "cat /etc/presence.env")
+    env = parse_env(res.stdout)
+    if res.returncode == 0 and env.get("OSC_HOST") == cfg.mac_ip:
+        return None
+    remote = (
+        "sudo -n cp /etc/presence.env /etc/presence.env.bak.$(date +%Y%m%d-%H%M%S) && "
+        f"sudo -n sed -i 's/^OSC_HOST=.*/OSC_HOST={cfg.mac_ip}/' /etc/presence.env"
+    )
+    res = _ssh(ctx, remote)
+    if res.returncode == 0:
+        return f"set OSC_HOST={cfg.mac_ip} in /etc/presence.env (backup kept)"
+    return f"failed to set OSC_HOST={cfg.mac_ip}: {res.stderr.strip()}"
+
+
+def ensure_pi_services(ctx: CliContext, *, restart_feed: bool = False) -> list[str]:
+    actions: list[str] = []
+    res = _ssh(ctx, "systemctl is-active presence.target presence-feed presence-wifi-env")
+    lines = [line.strip() for line in res.stdout.splitlines() if line.strip()]
+    if res.returncode != 0 or lines != ["active", "active", "active"]:
+        res = _ssh(ctx, "sudo -n systemctl start presence.target")
+        if res.returncode == 0:
+            actions.append("started presence.target")
+        else:
+            actions.append(f"failed to start presence.target: {res.stderr.strip()}")
+    if restart_feed:
+        res = _ssh(ctx, "sudo -n systemctl restart presence-feed")
+        if res.returncode == 0:
+            actions.append("restarted presence-feed to apply OSC_HOST")
+        else:
+            actions.append(f"failed to restart presence-feed: {res.stderr.strip()}")
+    return actions
+
+
+def wait_for_state(ctx: CliContext, timeout: float = 15.0) -> bool:
+    attempts = max(1, int(timeout))
+    for attempt in range(attempts):
+        try:
+            data = ctx.state_fetcher(ctx.config)
+        except Exception:  # noqa: BLE001 - keep polling until timeout
+            data = None
+        if isinstance(data, dict) and not data.get("stale", True):
+            return True
+        if attempt < attempts - 1:
+            ctx.sleeper(1.0)
+    return False
+
+
+def run_up(
+    ctx: CliContext,
+    bootstrap_host: str | None = None,
+) -> tuple[list[str], list[CheckResult]]:
+    actions: list[str] = []
+    mac_action = ensure_mac_ip(ctx)
+    if mac_action:
+        actions.append(mac_action)
+    actions.extend(ensure_pi_link(ctx, bootstrap_host))
+    env_action = ensure_pi_env(ctx)
+    if env_action:
+        actions.append(env_action)
+    actions.extend(ensure_pi_services(ctx, restart_feed=bool(env_action)))
+    wait_for_state(ctx)
+    return actions, run_check(ctx)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="choir", description="Choir bench/demo CLI")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("check", help="verify bench, sensors, OSC over Ethernet, and plugin")
-    sub.add_parser("up", help="bring the bench link and feed online, then check")
+    up_parser = sub.add_parser("up", help="bring the bench link and feed online, then check")
+    up_parser.add_argument(
+        "--bootstrap-host",
+        default=None,
+        help="SSH host to run choir-link up when 192.168.50.2 is not yet reachable",
+    )
     sub.add_parser("demo", help="prepare the Ableton demo: plugin, feed, and Live")
     return parser
 
@@ -379,6 +492,12 @@ def main(argv: Sequence[str] | None = None, ctx: CliContext | None = None) -> in
     ctx = ctx or CliContext(Config.from_env())
     if args.command == "check":
         results = run_check(ctx)
+        print(format_report(results))
+        return 0 if all(r.ok for r in results) else 1
+    if args.command == "up":
+        actions, results = run_up(ctx, bootstrap_host=args.bootstrap_host)
+        for action in actions:
+            print(f"ACTION  {action}")
         print(format_report(results))
         return 0 if all(r.ok for r in results) else 1
     print(f"{args.command}: not implemented", file=sys.stderr)

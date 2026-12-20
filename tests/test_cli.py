@@ -191,3 +191,237 @@ def test_check_rejects_stale_or_malformed_state(tmp_path):
     ctx = make_ctx(tmp_path, samples=[bad, bad])
     results = {r.name: r for r in cli.run_check(ctx)}
     assert results["visual state fresh"].ok is False
+
+
+def test_ensure_mac_ip_sets_manual_when_wrong(tmp_path):
+    calls = []
+    state = {"set": False}
+
+    def runner(args, input_text=None, timeout=10.0):
+        args = list(args)
+        calls.append(args)
+        if args[:2] == ["networksetup", "-getinfo"]:
+            ip = "192.168.50.1" if state["set"] else "169.254.1.2"
+            return cli.CommandResult(0, f"DHCP Configuration\nIP address: {ip}\n", "")
+        if args[:2] == ["networksetup", "-setmanual"]:
+            state["set"] = True
+            return cli.CommandResult(0, "", "")
+        return cli.CommandResult(0, "", "")
+
+    ctx = make_ctx(tmp_path, runner=runner)
+    action = cli.ensure_mac_ip(ctx)
+    assert action == 'set "USB 10/100/1000 LAN" to 192.168.50.1/24'
+    assert ["networksetup", "-setmanual", "USB 10/100/1000 LAN", "192.168.50.1", "255.255.255.0"] in calls
+
+    calls.clear()
+    state["set"] = True
+    assert cli.ensure_mac_ip(ctx) is None
+    assert not any(call[:2] == ["networksetup", "-setmanual"] for call in calls)
+
+
+def test_ensure_pi_link_activates_choir_link(tmp_path):
+    calls = []
+    state = {"link": False}
+
+    def runner(args, input_text=None, timeout=10.0):
+        args = list(args)
+        calls.append(args)
+        key = " ".join(args)
+        if args[0] == "ping":
+            return cli.CommandResult(0, "", "")
+        if args[0] == "ssh":
+            remote = args[-1]
+            if "choir-link.sh up" in remote:
+                state["link"] = True
+                return cli.CommandResult(0, "Up.", "")
+            if remote == "ip -4 addr show eth0":
+                out = "inet 192.168.50.2/24\n" if state["link"] else ""
+                return cli.CommandResult(0, out, "")
+        return cli.CommandResult(0, "", "")
+
+    ctx = make_ctx(tmp_path, runner=runner)
+    actions = cli.ensure_pi_link(ctx)
+    assert "activated choir-link on Pi eth0" in actions
+    assert any(
+        args[-1] == "cd ~/presence-bench && ./scripts/choir-link.sh up"
+        and args[-2] == "otxwes@192.168.50.2"
+        for args in calls if args[0] == "ssh"
+    )
+
+
+def test_ensure_pi_link_uses_bootstrap_host(tmp_path):
+    calls = []
+    state = {"bootstrap": False, "link": False}
+
+    def runner(args, input_text=None, timeout=10.0):
+        args = list(args)
+        calls.append(args)
+        if args[0] == "ping":
+            return cli.CommandResult(0 if state["link"] else 1, "", "")
+        if args[0] == "ssh":
+            host = args[-2]
+            remote = args[-1]
+            if "choir-link.sh up" in remote:
+                if host == "otxwes@192.168.1.204":
+                    state["bootstrap"] = True
+                    state["link"] = True
+                return cli.CommandResult(0, "Up.", "")
+            if remote == "ip -4 addr show eth0":
+                out = "inet 192.168.50.2/24\n" if state["link"] else ""
+                return cli.CommandResult(0, out, "")
+        return cli.CommandResult(0, "", "")
+
+    ctx = make_ctx(tmp_path, runner=runner)
+    actions = cli.ensure_pi_link(ctx, bootstrap_host="192.168.1.204")
+    assert any("192.168.1.204" in action for action in actions)
+    assert any(
+        args[-2] == "otxwes@192.168.1.204"
+        and args[-1] == "cd ~/presence-bench && ./scripts/choir-link.sh up"
+        for args in calls if args[0] == "ssh"
+    )
+
+
+def test_ensure_pi_env_updates_osc_host_with_backup(tmp_path):
+    calls = []
+    state = {"fixed": False}
+
+    def runner(args, input_text=None, timeout=10.0):
+        args = list(args)
+        calls.append(args)
+        if args[0] == "ssh":
+            remote = args[-1]
+            if remote == "cat /etc/presence.env":
+                host = "192.168.50.1" if state["fixed"] else "192.168.1.156"
+                return cli.CommandResult(0, f"OSC_HOST={host}\nWIFI_PORT=/dev/w\n", "")
+            if "presence.env.bak." in remote:
+                state["fixed"] = True
+                return cli.CommandResult(0, "", "")
+        return cli.CommandResult(0, "", "")
+
+    ctx = make_ctx(tmp_path, runner=runner)
+    action = cli.ensure_pi_env(ctx)
+    assert action == "set OSC_HOST=192.168.50.1 in /etc/presence.env (backup kept)"
+    fix_cmd = next(args[-1] for args in calls if args[0] == "ssh" and "presence.env.bak." in args[-1])
+    assert "cp /etc/presence.env /etc/presence.env.bak." in fix_cmd
+    assert "sudo -n sed -i" in fix_cmd
+    assert "OSC_HOST=192.168.50.1" in fix_cmd
+
+    calls.clear()
+    assert cli.ensure_pi_env(ctx) is None
+
+
+def test_ensure_pi_services_starts_and_restarts(tmp_path):
+    calls = []
+    state = {"started": False, "restarted": False}
+
+    def runner(args, input_text=None, timeout=10.0):
+        args = list(args)
+        calls.append(args)
+        if args[0] == "ssh":
+            remote = args[-1]
+            if "systemctl is-active" in remote:
+                out = "active\nactive\nactive\n" if state["started"] else "inactive\nactive\nactive\n"
+                return cli.CommandResult(0 if state["started"] else 3, out, "")
+            if "systemctl start presence.target" in remote:
+                state["started"] = True
+                return cli.CommandResult(0, "", "")
+            if "systemctl restart presence-feed" in remote:
+                state["restarted"] = True
+                return cli.CommandResult(0, "", "")
+        return cli.CommandResult(0, "", "")
+
+    ctx = make_ctx(tmp_path, runner=runner)
+    actions = cli.ensure_pi_services(ctx)
+    assert "started presence.target" in actions
+    assert any("systemctl start presence.target" in args[-1] for args in calls if args[0] == "ssh")
+
+    actions = cli.ensure_pi_services(ctx, restart_feed=True)
+    assert "restarted presence-feed to apply OSC_HOST" in actions
+    assert any("systemctl restart presence-feed" in args[-1] for args in calls if args[0] == "ssh")
+
+
+def test_wait_for_state_polls_until_fresh(tmp_path):
+    sleeps = []
+    stale = {"ts": 100.0, "stale": True, "density": 12, "wifi_aps": 7, "wifi_busy": 5.0, "rf_warmth": 0.4}
+    fresh = {"ts": 101.0, "stale": False, "density": 12, "wifi_aps": 7, "wifi_busy": 5.0, "rf_warmth": 0.4}
+    ctx = make_ctx(tmp_path, samples=[stale, fresh])
+    ctx.sleeper = sleeps.append
+    assert cli.wait_for_state(ctx) is True
+    assert sleeps == [1.0]
+
+    sleeps.clear()
+    ctx2 = make_ctx(tmp_path, samples=[stale, stale, stale])
+    ctx2.sleeper = sleeps.append
+    assert cli.wait_for_state(ctx2, timeout=3) is False
+    assert len(sleeps) <= 3
+
+
+def make_up_bench(tmp_path):
+    state = {"mac_set": False, "link": False, "env_fixed": False, "started": False}
+    calls = []
+
+    def runner(args, input_text=None, timeout=10.0):
+        args = list(args)
+        calls.append(args)
+        key = " ".join(args)
+        if args[:2] == ["networksetup", "-getinfo"]:
+            ip = "192.168.50.1" if state["mac_set"] else "169.254.1.2"
+            return cli.CommandResult(0, f"Manual Configuration\nIP address: {ip}\n", "")
+        if args[:2] == ["networksetup", "-setmanual"]:
+            state["mac_set"] = True
+            return cli.CommandResult(0, "", "")
+        if args[0] == "ping":
+            return cli.CommandResult(0 if state["link"] else 1, "", "")
+        if args[0] == "ssh":
+            remote = args[-1]
+            if remote == "hostname":
+                return cli.CommandResult(0, "sniffer\n", "")
+            if "choir-link.sh up" in remote:
+                state["link"] = True
+                return cli.CommandResult(0, "Up.", "")
+            if remote.startswith("ip -4 addr show eth0"):
+                out = "inet 192.168.50.2/24\nchoir-link:802-3-ethernet:eth0\n" if state["link"] else ""
+                return cli.CommandResult(0, out, "")
+            if remote == "cat /etc/presence.env":
+                host = "192.168.50.1" if state["env_fixed"] else "192.168.1.156"
+                return cli.CommandResult(0, f"OSC_HOST={host}\nWIFI_PORT=/dev/w\nBLE_PORT=/dev/b\n", "")
+            if "presence.env.bak." in remote:
+                state["env_fixed"] = True
+                return cli.CommandResult(0, "", "")
+            if "systemctl is-active" in remote:
+                out = "active\nactive\nactive\n" if state["started"] else "inactive\nactive\nactive\n"
+                return cli.CommandResult(0 if state["started"] else 3, out, "")
+            if "systemctl start presence.target" in remote:
+                state["started"] = True
+                return cli.CommandResult(0, "", "")
+            if "systemctl restart presence-feed" in remote:
+                return cli.CommandResult(0, "", "")
+            return make_runner()(args, input_text, timeout)
+        if "build_max_amxd.py" in key:
+            return cli.CommandResult(0, "OK\n", "")
+        return cli.CommandResult(0, "", "")
+
+    samples = [
+        {"ts": 100.0, "stale": False, "density": 12, "wifi_aps": 7, "wifi_busy": 5.0, "rf_warmth": 0.4},
+        {"ts": 101.0, "stale": False, "density": 12, "wifi_aps": 7, "wifi_busy": 5.0, "rf_warmth": 0.4},
+        {"ts": 102.0, "stale": False, "density": 12, "wifi_aps": 7, "wifi_busy": 5.0, "rf_warmth": 0.4},
+    ]
+    ctx = make_ctx(tmp_path, runner=runner, samples=samples)
+    return ctx, calls
+
+
+def test_run_up_returns_actions_and_check_results(tmp_path, capsys):
+    ctx, calls = make_up_bench(tmp_path)
+    actions, results = cli.run_up(ctx)
+    assert 'set "USB 10/100/1000 LAN" to 192.168.50.1/24' in actions
+    assert "activated choir-link on Pi eth0" in actions
+    assert "set OSC_HOST=192.168.50.1 in /etc/presence.env (backup kept)" in actions
+    assert "started presence.target" in actions
+    assert "restarted presence-feed to apply OSC_HOST" in actions
+    assert all(r.ok for r in results), results
+
+    ctx2, _ = make_up_bench(tmp_path)
+    assert cli.main(["up"], ctx=ctx2) == 0
+    out = capsys.readouterr().out
+    assert "ACTION  " in out
+    assert out.index("ACTION  ") < out.index("[Link]")
