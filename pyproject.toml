@@ -8,6 +8,9 @@ version = "0.1.0"
 description = "Portable device-presence sniffer -> audio/visual instrument"
 requires-python = ">=3.11"
 
+[project.scripts]
+choir = "presence.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
