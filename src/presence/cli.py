@@ -587,6 +587,8 @@ def run_feed(
     if once:
         try:
             block = format_feed(ctx.state_fetcher(ctx.config))
+        except KeyboardInterrupt:
+            return 0
         except Exception as exc:  # noqa: BLE001 - report probe failure cleanly
             stream.write(_feed_error(exc) + "\n")
             stream.flush()

@@ -572,6 +572,18 @@ def test_feed_once_unreachable_returns_one(tmp_path):
     assert "unreachable" in out.lower() and "down" in out
 
 
+def test_feed_once_handles_ctrl_c(tmp_path):
+    ctx = make_ctx(tmp_path)
+
+    def interrupted(_config):
+        raise KeyboardInterrupt
+
+    ctx.state_fetcher = interrupted
+    stream = io.StringIO()
+    assert cli.run_feed(ctx, once=True, stream=stream, is_tty=False) == 0
+    assert stream.getvalue() == ""
+
+
 def test_feed_once_malformed_state_returns_one(tmp_path):
     ctx = make_ctx(tmp_path, samples=[{"stale": False}])
     stream = io.StringIO()
